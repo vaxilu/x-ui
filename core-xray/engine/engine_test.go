@@ -3,8 +3,11 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	gonet "net"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -209,6 +212,30 @@ func TestHotUpdate(t *testing.T) {
 			refused("删除入站", userA)
 		})
 	}
+}
+
+// TestRestartH3 HTTP/3 入站在有连接时反复重启，端口不变也能立即恢复监听
+func TestRestartH3(t *testing.T) {
+	list := combos()
+	c := list[slices.IndexFunc(list, func(c combo) bool { return c.name == "vless-xhttp-h3" })]
+	n := newNode(t)
+	for i := range 5 {
+		c.in.Transport.Path = fmt.Sprintf("/p%d", i)
+		n.mustApply(t, []proxy.NodeInbound{{ID: 1, Inbound: c.in}}, userA)
+		// Xray 的 HTTP/3 客户端偶尔收不到第一个响应，重试一次
+		x := c.client(t, userA, int(c.in.Port))
+		conn, err := c.dial(x)
+		if err != nil {
+			conn = c.mustDial(t, x)
+		}
+		t.Cleanup(func() { conn.Close() })
+	}
+	n.mustApply(t, nil, userA)
+	pc, err := gonet.ListenPacket("udp", gonet.JoinHostPort(c.in.Listen, strconv.Itoa(int(c.in.Port))))
+	if err != nil {
+		t.Fatal("停止入站后端口没有释放: ", err)
+	}
+	pc.Close()
 }
 
 // dialOnce 用于预期会失败的连接，不等很久

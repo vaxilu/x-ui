@@ -190,10 +190,15 @@ func (s *inboundSpec) listen() string {
 	return s.In.Listen
 }
 
+// http3 判断入站是否使用 HTTP/3，这时只监听 UDP
+func (s *inboundSpec) http3() bool {
+	tls := s.In.Security.TLS
+	return s.In.Transport.Type == proxy.XHTTP && tls != nil && slices.Equal(tls.ALPN, []string{"h3"})
+}
+
 // networks 返回入站监听端口所用的网络
 func (s *inboundSpec) networks() []string {
-	tls := s.In.Security.TLS
-	if s.In.Transport.Type == proxy.XHTTP && tls != nil && slices.Equal(tls.ALPN, []string{"h3"}) {
+	if s.http3() {
 		return []string{"udp"}
 	}
 	switch s.In.Protocol {

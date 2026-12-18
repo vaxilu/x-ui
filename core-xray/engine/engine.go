@@ -140,6 +140,11 @@ func (e *Engine) unlisten(r *runningInbound) {
 	if err := e.inbounds.RemoveHandler(context.Background(), r.tag); err != nil {
 		log.Printf("停止入站 %s: %v", r.tag, err)
 	}
+	if r.spec.http3() {
+		if err := listening.release(r.spec.In.Port); err != nil {
+			log.Printf("释放入站 %s 的端口: %v", r.tag, err)
+		}
+	}
 }
 
 func (e *Engine) stop(r *runningInbound) {

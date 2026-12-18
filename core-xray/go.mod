@@ -4,6 +4,7 @@ go 1.27.1
 
 require (
 	github.com/xtls/xray-core v1.260327.0
+	golang.org/x/sys v0.42.0
 	google.golang.org/protobuf v1.36.11
 	x-ui/core v0.0.0
 	x-ui/proxy v0.0.0
@@ -35,7 +36,6 @@ require (
 	golang.org/x/mod v0.33.0 // indirect
 	golang.org/x/net v0.52.0 // indirect
 	golang.org/x/sync v0.20.0 // indirect
-	golang.org/x/sys v0.42.0 // indirect
 	golang.org/x/text v0.35.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.org/x/tools v0.42.0 // indirect

@@ -346,16 +346,16 @@ export default function NodesPage() {
         <div className="rounded-md border">
           <Table className="table-fixed">
             <colgroup>
-              <col className="w-[16%]" />
+              <col className="w-[15%]" />
               <col className="w-[11%]" />
+              <col className="w-[9%]" />
+              <col className="w-[12%]" />
+              <col className="w-[6%]" />
               <col className="w-[11%]" />
               <col className="w-[12%]" />
-              <col className="w-[8%]" />
+              <col className="w-[10%]" />
               <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[9%]" />
-              <col className="w-[6%]" />
+              <col className="w-[5%]" />
             </colgroup>
             <TableHeader>
               <TableRow>
@@ -405,7 +405,7 @@ export default function NodesPage() {
                   <TableCell>{metrics ? <UsageBar {...metrics.memory} /> : DASH}</TableCell>
                   <TableCell>{metrics ? <UsageBar {...metrics.disk} /> : DASH}</TableCell>
                   <TableCell>{metrics ? <Speed up={metrics.up} down={metrics.down} /> : DASH}</TableCell>
-                  <TableCell>{metrics?.uptime ?? DASH}</TableCell>
+                  <TableCell className="whitespace-normal">{metrics?.uptime ?? DASH}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">
                       <RowActions actions={actions} onSelect={(a) => onAction(a, node)} />

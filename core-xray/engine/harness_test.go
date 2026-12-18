@@ -354,11 +354,18 @@ func (c combo) mustDial(t testing.TB, x *xcore.Instance) gonet.Conn {
 	return conn
 }
 
+// freePort 返回 TCP 和 UDP 都空闲的端口
 func freePort() uint16 {
-	l, err := gonet.Listen("tcp", "127.0.0.1:0")
-	must(err)
-	defer l.Close()
-	return uint16(l.Addr().(*gonet.TCPAddr).Port)
+	for {
+		l, err := gonet.Listen("tcp", "127.0.0.1:0")
+		must(err)
+		defer l.Close()
+		pc, err := gonet.ListenPacket("udp", l.Addr().String())
+		if err == nil {
+			pc.Close()
+			return uint16(l.Addr().(*gonet.TCPAddr).Port)
+		}
+	}
 }
 
 // node 是被测的内核：按 core 的顺序先更新 Limiter 再更新 Engine
