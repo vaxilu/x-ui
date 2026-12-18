@@ -10,6 +10,8 @@ A proxy management panel for multiple nodes, protocols and users.
 
 - Manage multiple nodes from one panel, with online status and system load
 - Users, plans and node groups, with traffic, speed and device limits per plan
+- Automatic monthly traffic reset, configurable per plan
+- User subscriptions in share link, Clash, Stash and sing-box formats
 - VLESS, VMess, Trojan and Shadowsocks, with REALITY support
 - Automatic certificate issuance and renewal, or upload your own certificates
 - SQLite and MySQL databases

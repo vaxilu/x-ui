@@ -10,6 +10,8 @@
 
 - 一个面板管理多台节点，查看节点是否在线和负载
 - 用户、套餐和节点分组，可按套餐设置总流量、限速和设备数
+- 已用流量可按套餐每月自动重置
+- 用户订阅，支持通用链接、Clash、Stash 和 sing-box 格式
 - VLESS、VMess、Trojan、Shadowsocks 协议，支持 REALITY
 - 证书自动申请与续期，也可上传已有证书
 - SQLite 和 MySQL 数据库

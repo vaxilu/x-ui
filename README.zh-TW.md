@@ -10,6 +10,8 @@
 
 - 一個面板管理多台節點，查看節點是否在線和負載
 - 使用者、方案和節點分組，可依方案設定總流量、限速和裝置數
+- 已用流量可依方案每月自動重設
+- 使用者訂閱，支援通用連結、Clash、Stash 和 sing-box 格式
 - VLESS、VMess、Trojan、Shadowsocks 協定，支援 REALITY
 - 憑證自動申請與續期，也可上傳既有憑證
 - SQLite 和 MySQL 資料庫
