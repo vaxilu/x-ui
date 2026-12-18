@@ -24,6 +24,8 @@ var (
 	ErrRoleInvalid        = errors.New("角色不存在")
 	ErrPasswordInvalid    = errors.New("密码长度为 8～72 个字符")
 	ErrUserPlanMissing    = errors.New("套餐不存在")
+	ErrUserNotAdmin       = errors.New("该用户不是管理员")
+	ErrNoAdmin            = errors.New("还没有管理员账号，请先启动一次面板")
 	// ErrUserProtected 表示操作会让当前登录的管理员删除、禁用自己或失去后台权限；
 	// 操作者自己总是管理员，所以这条规则也保证了系统中至少有一个管理员
 	ErrUserProtected = errors.New("不能删除、禁用当前账号或取消其管理员身份")
@@ -173,6 +175,59 @@ func (s *UserService) EnsureAdmin() (string, error) {
 		return "", fmt.Errorf("创建 admin 账号: %w", err)
 	}
 	return password, nil
+}
+
+// AmbiguousAdminError 表示有多个管理员，需要指定其中一个
+type AmbiguousAdminError struct {
+	Usernames []string
+}
+
+func (e *AmbiguousAdminError) Error() string {
+	return "有多个管理员，请指定用户名: " + strings.Join(e.Usernames, "、")
+}
+
+// ResetPassword 为管理员生成新密码，返回用户名和明文密码。username 为空时要求只有一个管理员
+func (s *UserService) ResetPassword(username string) (string, string, error) {
+	user, err := s.findAdmin(username)
+	if err != nil {
+		return "", "", err
+	}
+	password := rand.Text()
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", "", err
+	}
+	return user.Username, password, s.db.Model(user).Update("password_hash", string(hash)).Error
+}
+
+func (s *UserService) findAdmin(username string) (*model.User, error) {
+	var users []model.User
+	if username != "" {
+		if err := s.db.Where(&model.User{Username: username}).Find(&users).Error; err != nil {
+			return nil, err
+		}
+		switch {
+		case len(users) == 0:
+			return nil, ErrUserNotFound
+		case !users[0].Role.CanLogin():
+			return nil, ErrUserNotAdmin
+		}
+		return &users[0], nil
+	}
+	if err := s.db.Where("role = ?", model.RoleAdmin).Order("id").Find(&users).Error; err != nil {
+		return nil, err
+	}
+	switch len(users) {
+	case 0:
+		return nil, ErrNoAdmin
+	case 1:
+		return &users[0], nil
+	}
+	names := make([]string, len(users))
+	for i := range users {
+		names[i] = users[i].Username
+	}
+	return nil, &AmbiguousAdminError{Usernames: names}
 }
 
 // upgradeLegacy 处理旧库：旧的 users 表只有管理员，加列后 uuid 为空串、角色为默认的 user。

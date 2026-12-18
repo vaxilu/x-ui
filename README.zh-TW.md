@@ -14,6 +14,8 @@
 - 使用者訂閱，支援通用連結、Clash、Stash 和 sing-box 格式
 - VLESS、VMess、Trojan、Shadowsocks 協定，支援 REALITY
 - 憑證自動申請與續期，也可上傳既有憑證
+- 面板內建網頁，可在設定中選擇憑證啟用 HTTPS
+- 提供重設管理員密碼和關閉 HTTPS 的指令
 - SQLite 和 MySQL 資料庫
 - 適合手機使用的網頁介面，支援多語言和深色模式
 

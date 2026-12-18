@@ -23,7 +23,7 @@ var (
 	ErrCertificateNotFound   = errors.New("证书不存在")
 	ErrCertificateNameExists = errors.New("名称已存在")
 	ErrCertificateInvalid    = errors.New("证书信息有误")
-	ErrCertificateInUse      = errors.New("证书正在被协议使用")
+	ErrCertificateInUse      = errors.New("证书正在被协议或面板使用")
 	ErrCertificateBusy       = errors.New("证书正在申请中")
 	// ErrCertificateDomainsInUse 表示新域名不再覆盖引用该证书的入站的 server_name
 	ErrCertificateDomainsInUse = errors.New("有协议使用的域名不在新的域名列表中")
@@ -493,7 +493,11 @@ func (s *CertificateService) Delete(id uint) error {
 		if err := tx.Model(&model.Inbound{}).Where("certificate_id = ?", id).Count(&count).Error; err != nil {
 			return err
 		}
-		if count > 0 {
+		var settings Settings
+		if err := settings.load(tx); err != nil {
+			return err
+		}
+		if count > 0 || settings.CertificateID == id {
 			return ErrCertificateInUse
 		}
 		res := tx.Delete(&model.Certificate{}, id)

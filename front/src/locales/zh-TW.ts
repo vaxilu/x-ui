@@ -422,7 +422,7 @@ export default {
     error: {
       invalid: '輸入內容有誤',
       notFound: '憑證不存在',
-      inUse: '憑證正在被協議使用，無法刪除',
+      inUse: '憑證正在使用，無法刪除',
       issuing: '憑證正在申請中',
       domainInUse: '有協議正在使用不再包含的網域',
     },
@@ -470,8 +470,17 @@ export default {
     timezone: '時區',
     timezoneHint: '用於計算流量重設的日期',
     timezoneEmpty: '沒有符合的時區',
+    certificate: '網頁 HTTPS 憑證',
+    certificateNone: '不啟用',
+    enableHttps: {
+      title: '啟用 HTTPS',
+      content:
+        '啟用後只能透過 HTTPS 存取面板，需要重新登入。面板位址不在憑證網域中的節點會離線，訂閱會無法更新。',
+      hostMismatch: '憑證不包含目前存取的位址 {{host}}，瀏覽器會提示連線不安全。',
+      confirm: '啟用',
+    },
     error: {
-      invalid: '不支援該時區',
+      invalid: '時區或憑證無法使用',
     },
   },
 } satisfies Messages

@@ -420,7 +420,7 @@ export default {
     error: {
       invalid: '输入内容有误',
       notFound: '证书不存在',
-      inUse: '证书正在被协议使用，无法删除',
+      inUse: '证书正在使用，无法删除',
       issuing: '证书正在申请中',
       domainInUse: '有协议正在使用不再包含的域名',
     },
@@ -468,8 +468,17 @@ export default {
     timezone: '时区',
     timezoneHint: '用于计算流量重置的日期',
     timezoneEmpty: '没有匹配的时区',
+    certificate: '网页 HTTPS 证书',
+    certificateNone: '不启用',
+    enableHttps: {
+      title: '启用 HTTPS',
+      content:
+        '启用后只能通过 HTTPS 访问面板，需要重新登录。面板地址不在证书域名中的节点会离线，订阅会无法更新。',
+      hostMismatch: '证书不包含当前访问的地址 {{host}}，浏览器会提示连接不安全。',
+      confirm: '启用',
+    },
     error: {
-      invalid: '不支持该时区',
+      invalid: '时区或证书不可用',
     },
   },
 }

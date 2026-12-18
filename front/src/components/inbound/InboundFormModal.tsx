@@ -620,7 +620,7 @@ export function InboundFormModal({
                         </span>
                       </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
                       {certificates.length === 0 && (
                         <Button asChild variant="ghost" className="w-full">
                           <Link to="/certificates">{t('cert.add')}</Link>

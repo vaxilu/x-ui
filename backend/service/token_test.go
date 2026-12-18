@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"x-ui/backend/model"
 )
 
 func TestTokenService(t *testing.T) {
@@ -12,12 +14,24 @@ func TestTokenService(t *testing.T) {
 	s := NewTokenService([]byte("secret-a"), time.Hour)
 	s.now = clock.now
 
-	token, err := s.Issue(42)
+	user := &model.User{ID: 42, PasswordHash: "hash-a"}
+	token, err := s.Issue(user)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id, err := s.Parse(token); err != nil || id != 42 {
+	claims, err := s.Parse(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := claims.UserID(); err != nil || id != 42 {
 		t.Fatalf("id=%d err=%v", id, err)
+	}
+	if !claims.ValidFor(user) || claims.ValidFor(&model.User{ID: 42, PasswordHash: "hash-b"}) {
+		t.Fatal("只有没改过密码时有效")
+	}
+	// 不带密码摘要的 token
+	if (&LoginClaims{}).ValidFor(user) {
+		t.Fatal("缺少 pwd 应拒绝")
 	}
 
 	other := NewTokenService([]byte("secret-b"), time.Hour)

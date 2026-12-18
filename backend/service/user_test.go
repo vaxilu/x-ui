@@ -57,7 +57,8 @@ func TestUserServiceLogin(t *testing.T) {
 }
 
 func TestJWTSecretStable(t *testing.T) {
-	settings := NewSettingService(newTestDB(t), time.Now)
+	db := newTestDB(t)
+	settings := NewSettingService(db, NewWebCertificate(db, time.Now), time.Now)
 	first, err := settings.JWTSecret()
 	if err != nil || len(first) != 32 {
 		t.Fatalf("len=%d err=%v", len(first), err)

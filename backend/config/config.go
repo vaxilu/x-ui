@@ -111,6 +111,9 @@ func Load(dir string) (Config, error) {
 		return c, fmt.Errorf("解析 %s: %w", path, err)
 	}
 
+	if c.Web.Listen == "" {
+		return c, fmt.Errorf("%s: web.listen 不能为空", path)
+	}
 	if u, err := url.Parse(c.ACME.Directory); err != nil || u.Scheme != "https" || u.Host == "" {
 		return c, fmt.Errorf("%s: acme.directory 应为 https 网址", path)
 	}

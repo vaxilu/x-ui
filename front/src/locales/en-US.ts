@@ -429,7 +429,7 @@ export default {
     error: {
       invalid: 'Invalid input',
       notFound: 'Certificate not found',
-      inUse: 'This certificate is used by a protocol and cannot be deleted',
+      inUse: 'This certificate is in use and cannot be deleted',
       issuing: 'This certificate is already being issued',
       domainInUse: 'A protocol is using a domain that would no longer be included',
     },
@@ -478,8 +478,17 @@ export default {
     timezone: 'Time zone',
     timezoneHint: 'Used to determine traffic reset dates',
     timezoneEmpty: 'No matching time zones',
+    certificate: 'Web HTTPS certificate',
+    certificateNone: 'Off',
+    enableHttps: {
+      title: 'Enable HTTPS',
+      content:
+        'The panel will only be accessible over HTTPS, and you will need to sign in again. Nodes whose panel address is not covered by the certificate will go offline, and subscriptions using such an address will stop updating.',
+      hostMismatch: 'The certificate does not cover the current address {{host}}. Your browser will warn that the connection is not secure.',
+      confirm: 'Enable',
+    },
     error: {
-      invalid: 'This time zone is not supported',
+      invalid: 'The time zone or certificate is not available',
     },
   },
 } satisfies Messages

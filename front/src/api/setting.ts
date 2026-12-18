@@ -3,6 +3,8 @@ import { api, ApiError } from './client'
 export interface Settings {
   // IANA 时区名
   timezone: string
+  // 面板 HTTPS 使用的证书，0 表示不启用
+  certificate_id: number
 }
 
 export class SettingApi {

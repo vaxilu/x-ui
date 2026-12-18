@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -15,29 +16,63 @@ import (
 const (
 	jwtSecretKey = "jwt_secret"
 	timezoneKey  = "timezone"
+	// 面板 HTTPS 使用的证书 ID，没有这一行表示不启用
+	webCertificateKey = "web_certificate_id"
 
 	defaultTimezone = "UTC"
 	timezoneMaxLen  = 64
 )
 
-var ErrSettingInvalid = errors.New("时区应为 IANA 时区名称，如 Asia/Shanghai")
+var (
+	ErrSettingInvalid     = errors.New("时区应为 IANA 时区名称，如 Asia/Shanghai")
+	ErrSettingCertificate = errors.New("证书不存在或还没有签发")
+)
 
 // Settings 是管理员可以修改的设置，不含 JWT 密钥
 type Settings struct {
 	Timezone string `json:"timezone"`
+	// 面板 HTTPS 使用的证书，0 表示不启用
+	CertificateID uint `json:"certificate_id"`
 }
 
 // load 从数据库读取，没有保存过的项取默认值
 func (s *Settings) load(tx *gorm.DB) error {
 	var rows []model.Setting
-	if err := tx.Where(&model.Setting{Key: timezoneKey}).Find(&rows).Error; err != nil {
+	keys := clause.IN{Column: clause.Column{Name: "key"}, Values: []any{timezoneKey, webCertificateKey}}
+	if err := tx.Where(keys).Find(&rows).Error; err != nil {
 		return err
 	}
-	s.Timezone = defaultTimezone
-	if len(rows) > 0 {
-		s.Timezone = rows[0].Value
+	*s = Settings{Timezone: defaultTimezone}
+	for _, row := range rows {
+		switch row.Key {
+		case timezoneKey:
+			s.Timezone = row.Value
+		case webCertificateKey:
+			id, err := strconv.ParseUint(row.Value, 10, 0)
+			if err != nil {
+				return err
+			}
+			s.CertificateID = uint(id)
+		}
 	}
 	return nil
+}
+
+// saveCertificate 保存 HTTPS 证书的选择，只接受已经签发的证书
+func (s *Settings) saveCertificate(tx *gorm.DB) error {
+	row := model.Setting{Key: webCertificateKey}
+	if s.CertificateID == 0 {
+		return tx.Delete(&row).Error
+	}
+	var count int64
+	if err := tx.Model(&model.Certificate{}).Where("id = ? AND cert_pem <> ?", s.CertificateID, "").Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrSettingCertificate
+	}
+	row.Value = strconv.FormatUint(uint64(s.CertificateID), 10)
+	return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
 }
 
 func (s *Settings) location() (*time.Location, error) {
@@ -53,12 +88,13 @@ func (s *Settings) location() (*time.Location, error) {
 }
 
 type SettingService struct {
-	db  *gorm.DB
-	now func() time.Time
+	db   *gorm.DB
+	cert *WebCertificate
+	now  func() time.Time
 }
 
-func NewSettingService(db *gorm.DB, now func() time.Time) *SettingService {
-	return &SettingService{db: db, now: now}
+func NewSettingService(db *gorm.DB, cert *WebCertificate, now func() time.Time) *SettingService {
+	return &SettingService{db: db, cert: cert, now: now}
 }
 
 func (s *SettingService) Get() (Settings, error) {
@@ -75,8 +111,16 @@ func (s *SettingService) Update(in Settings) (Settings, error) {
 	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		var old Settings
-		if err := old.load(tx); err != nil || old == in {
+		if err := old.load(tx); err != nil {
 			return err
+		}
+		if old.CertificateID != in.CertificateID {
+			if err := in.saveCertificate(tx); err != nil {
+				return err
+			}
+		}
+		if old.Timezone == in.Timezone {
+			return nil
 		}
 		row := model.Setting{Key: timezoneKey, Value: in.Timezone}
 		if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error; err != nil {
@@ -94,7 +138,16 @@ func (s *SettingService) Update(in Settings) (Settings, error) {
 		}
 		return nil
 	})
-	return in, err
+	if err != nil {
+		return Settings{}, err
+	}
+	s.cert.Invalidate()
+	return in, nil
+}
+
+// DisableHTTPS 关闭面板的 HTTPS，正在运行的面板在 webCertificateTTL 内生效
+func (s *SettingService) DisableHTTPS() error {
+	return (&Settings{}).saveCertificate(s.db)
 }
 
 // JWTSecret 返回 JWT 的签名密钥：库里没有时写入一个随机值，已有则保留原值

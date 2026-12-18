@@ -47,7 +47,7 @@ export function ConfirmDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="wrap-anywhere">{description}</AlertDialogDescription>
+          <AlertDialogDescription className="whitespace-pre-line wrap-anywhere">{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{t('common.cancel')}</AlertDialogCancel>

@@ -21,7 +21,7 @@ func TestSettings(t *testing.T) {
 	if w := do(r, "PUT", "/api/settings", `{"timezone":"Asia/Shanghai","jwt_secret":"x"}`, h); w.Code != http.StatusOK {
 		t.Fatalf("保存: %d %s", w.Code, w.Body)
 	}
-	if w := do(r, "GET", "/api/settings", "", h); w.Body.String() != `{"data":{"timezone":"Asia/Shanghai"}}` {
-		t.Errorf("只应返回时区: %s", w.Body)
+	if w := do(r, "GET", "/api/settings", "", h); w.Body.String() != `{"data":{"timezone":"Asia/Shanghai","certificate_id":0}}` {
+		t.Errorf("只应返回可修改的设置: %s", w.Body)
 	}
 }

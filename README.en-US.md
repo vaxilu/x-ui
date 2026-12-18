@@ -14,6 +14,8 @@ A proxy management panel for multiple nodes, protocols and users.
 - User subscriptions in share link, Clash, Stash and sing-box formats
 - VLESS, VMess, Trojan and Shadowsocks, with REALITY support
 - Automatic certificate issuance and renewal, or upload your own certificates
+- Built-in web interface, with HTTPS enabled by choosing a certificate in settings
+- Commands to reset an admin password and turn off HTTPS
 - SQLite and MySQL databases
 - Mobile-friendly web interface with multiple languages and dark mode
 

@@ -1,15 +1,16 @@
 package router
 
 import (
-	"net/http"
+	"io/fs"
 	"strings"
 
+	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"
 
 	"x-ui/backend/controller"
 	"x-ui/backend/middleware"
 	"x-ui/backend/service"
-	"x-ui/backend/view"
+	"x-ui/backend/web"
 )
 
 type Deps struct {
@@ -27,6 +28,9 @@ type Deps struct {
 	CoreStatus *service.CoreStatusStore
 	Subs       *service.SubscriptionService
 	Settings   *service.SettingService
+	WebCert    *service.WebCertificate
+	// 网页文件，为 nil 时只提供接口
+	Pages fs.FS
 }
 
 // subPath 后面是订阅令牌
@@ -36,7 +40,7 @@ func New(d Deps) (*gin.Engine, error) {
 	r := gin.New()
 	// 订阅令牌在路径里，等同于凭据，不能写进访问日志
 	skipLog := func(c *gin.Context) bool { return strings.HasPrefix(c.Request.URL.Path, subPath) }
-	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Skip: skipLog}), gin.Recovery())
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Skip: skipLog}), gin.Recovery(), middleware.RedirectHTTPS(d.WebCert))
 	// 不信任任何代理头，否则 X-Forwarded-For 可被伪造来绕过登录失败限制
 	if err := r.SetTrustedProxies(nil); err != nil {
 		return nil, err
@@ -119,9 +123,7 @@ func New(d Deps) (*gin.Engine, error) {
 	nodeAPI.POST("/report", server.Report)
 	nodeAPI.POST("/cores/:core/sync", server.SyncCore)
 
-	r.NoRoute(func(c *gin.Context) {
-		view.Fail(c, http.StatusNotFound, "接口不存在")
-	})
+	r.NoRoute(gzip.Gzip(gzip.DefaultCompression), web.NewPages(d.Pages).Serve)
 
 	return r, nil
 }

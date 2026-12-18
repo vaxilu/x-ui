@@ -14,6 +14,8 @@
 - 用户订阅，支持通用链接、Clash、Stash 和 sing-box 格式
 - VLESS、VMess、Trojan、Shadowsocks 协议，支持 REALITY
 - 证书自动申请与续期，也可上传已有证书
+- 面板自带网页，可在设置中选择证书启用 HTTPS
+- 提供重置管理员密码和关闭 HTTPS 的命令
 - SQLite 和 MySQL 数据库
 - 适配手机的网页界面，支持多语言和深色模式
 

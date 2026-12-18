@@ -17,7 +17,7 @@ func TestTrafficReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plans, settings, worker := NewPlanService(db, clock), NewSettingService(db, clock), NewTrafficResetWorker(db, clock)
+	plans, settings, worker := NewPlanService(db, clock), NewSettingService(db, NewWebCertificate(db, clock), clock), NewTrafficResetWorker(db, clock)
 
 	plan := func(name string, reset model.TrafficReset) uint {
 		t.Helper()
@@ -135,7 +135,8 @@ func TestTrafficReset(t *testing.T) {
 }
 
 func TestSettings(t *testing.T) {
-	s := NewSettingService(newTestDB(t), time.Now)
+	db := newTestDB(t)
+	s := NewSettingService(db, NewWebCertificate(db, time.Now), time.Now)
 	want := func(timezone string) {
 		t.Helper()
 		if got, err := s.Get(); err != nil || got.Timezone != timezone {

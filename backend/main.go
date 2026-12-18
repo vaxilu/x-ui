@@ -3,22 +3,36 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
+	"net"
+	"os"
+	"strings"
 	"time"
 	// 服务器上可能没有安装时区数据
 	_ "time/tzdata"
 
 	"github.com/gin-gonic/gin"
 
+	"x-ui/backend/command"
 	"x-ui/backend/config"
 	"x-ui/backend/model"
 	"x-ui/backend/router"
 	"x-ui/backend/service"
+	"x-ui/backend/web"
 )
 
 func main() {
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		os.Exit((&command.Runner{Out: os.Stdout, Err: os.Stderr}).Run(os.Args[1:]))
+	}
+	flag.Usage = func() { fmt.Fprint(os.Stderr, command.Usage) }
 	dir := flag.String("dir", config.DefaultDir, "配置目录，面板的配置文件、数据库等都存放在这里")
 	flag.Parse()
+	if flag.NArg() > 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
 	gin.SetMode(gin.ReleaseMode)
 
 	cfg, err := config.Load(*dir)
@@ -48,7 +62,8 @@ func main() {
 		log.Printf("已创建初始账号 admin，密码: %s（只显示这一次）", password)
 	}
 
-	settings := service.NewSettingService(db, utcNow)
+	webCert := service.NewWebCertificate(db, utcNow)
+	settings := service.NewSettingService(db, webCert, utcNow)
 	secret, err := settings.JWTSecret()
 	if err != nil {
 		log.Fatalf("读取 JWT 密钥: %v", err)
@@ -74,12 +89,18 @@ func main() {
 		CoreStatus: coreStatus,
 		Subs:       service.NewSubscriptionService(db, users),
 		Settings:   settings,
+		WebCert:    webCert,
+		Pages:      web.Files(),
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("配置目录 %s，监听 %s", cfg.Dir, cfg.Web.Listen)
-	if err := r.Run(cfg.Web.Listen); err != nil {
+	l, err := net.Listen("tcp", cfg.Web.Listen)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := (&web.Server{Handler: r, GetCertificate: webCert.GetCertificate}).Serve(l); err != nil {
 		log.Fatal(err)
 	}
 }

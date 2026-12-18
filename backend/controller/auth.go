@@ -62,7 +62,7 @@ func (a *AuthController) Login(c *gin.Context) {
 	}
 	a.limiter.Reset(ip)
 
-	token, err := a.tokens.Issue(user.ID)
+	token, err := a.tokens.Issue(user)
 	if err != nil {
 		_ = c.Error(err)
 		view.Fail(c, http.StatusInternalServerError, "服务器错误")

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -35,7 +36,7 @@ func newTestRouter(t *testing.T) (*gin.Engine, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	coreStatus := service.NewCoreStatusStore()
+	coreStatus, webCert := service.NewCoreStatusStore(), service.NewWebCertificate(db, time.Now)
 	r, err := New(Deps{
 		Users:      users,
 		Tokens:     service.NewTokenService([]byte("0123456789abcdef0123456789abcdef"), time.Hour),
@@ -50,7 +51,9 @@ func newTestRouter(t *testing.T) (*gin.Engine, string) {
 		CoreSync:   service.NewCoreSyncService(db, users, coreStatus),
 		CoreStatus: coreStatus,
 		Subs:       service.NewSubscriptionService(db, users),
-		Settings:   service.NewSettingService(db, time.Now),
+		Settings:   service.NewSettingService(db, webCert, time.Now),
+		WebCert:    webCert,
+		Pages:      fstest.MapFS{"index.html": {Data: []byte("<html>")}, "assets/a-1.js": {Data: []byte("js")}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +116,7 @@ func TestLoginFlow(t *testing.T) {
 
 func TestNotFoundAndBodyLimit(t *testing.T) {
 	r, _ := newTestRouter(t)
-	for _, path := range []string{"/api/nope", "/nope"} {
+	for _, path := range []string{"/api", "/api/nope", "/assets/nope.js"} {
 		w := do(r, "GET", path, "", nil)
 		if w.Code != http.StatusNotFound || !strings.HasPrefix(w.Body.String(), `{"msg":`) {
 			t.Fatalf("%s: 期望 JSON 格式的 404，得到 %d %s", path, w.Code, w.Body)

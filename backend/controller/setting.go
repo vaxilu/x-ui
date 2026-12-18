@@ -34,7 +34,7 @@ func (s *SettingController) Update(c *gin.Context) {
 func (s *SettingController) respond(c *gin.Context) func(service.Settings, error) {
 	return func(settings service.Settings, err error) {
 		switch {
-		case errors.Is(err, service.ErrSettingInvalid):
+		case errors.Is(err, service.ErrSettingInvalid), errors.Is(err, service.ErrSettingCertificate):
 			view.Fail(c, http.StatusBadRequest, err.Error())
 		case err != nil:
 			_ = c.Error(err)

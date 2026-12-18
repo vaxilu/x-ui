@@ -23,21 +23,25 @@ func NewAuth(users *service.UserService, tokens *service.TokenService) *Auth {
 	return &Auth{users: users, tokens: tokens}
 }
 
-// RequireLogin 校验 Authorization: Bearer <token>，且 token 对应的用户仍然存在、仍能登录后台，
-// 并把用户放进上下文供 CurrentUser 读取
+// RequireLogin 校验 Authorization: Bearer <token>，且 token 对应的用户仍然存在、仍能登录后台、
+// 没有改过密码，并把用户放进上下文供 CurrentUser 读取
 func (a *Auth) RequireLogin(c *gin.Context) {
 	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !ok || token == "" {
 		view.Fail(c, http.StatusUnauthorized, "未登录")
 		return
 	}
-	id, err := a.tokens.Parse(token)
+	claims, err := a.tokens.Parse(token)
+	var id uint
+	if err == nil {
+		id, err = claims.UserID()
+	}
 	if err != nil {
 		view.Fail(c, http.StatusUnauthorized, "登录已失效，请重新登录")
 		return
 	}
 	user, err := a.users.GetLoginUser(id)
-	if errors.Is(err, service.ErrUserNotFound) {
+	if errors.Is(err, service.ErrUserNotFound) || err == nil && !claims.ValidFor(user) {
 		view.Fail(c, http.StatusUnauthorized, "登录已失效，请重新登录")
 		return
 	}
