@@ -17,6 +17,14 @@ A proxy management panel for multiple nodes, protocols and users.
 
 Data from 0.3.x is not compatible with the new version, so a direct upgrade is not possible.
 
+## Screenshots
+
+| Nodes | Users |
+|---|---|
+| ![Nodes](media/en-US/nodes.png) | ![Users](media/en-US/users.png) |
+| **Plans** | **Certificates** |
+| ![Plans](media/en-US/plans.png) | ![Certificates](media/en-US/certificates.png) |
+
 ## Install the old version
 
 The version currently available for installation is 0.3.2:

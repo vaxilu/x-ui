@@ -17,6 +17,14 @@
 
 新版與舊版 0.3.x 的資料不相容，無法直接升級。
 
+## 介面截圖
+
+| 節點 | 使用者 |
+|---|---|
+| ![節點](media/zh-TW/nodes.png) | ![使用者](media/zh-TW/users.png) |
+| **方案** | **憑證** |
+| ![方案](media/zh-TW/plans.png) | ![憑證](media/zh-TW/certificates.png) |
+
 ## 安裝舊版
 
 目前可安裝的版本是 0.3.2：

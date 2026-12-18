@@ -17,6 +17,14 @@
 
 新版与旧版 0.3.x 的数据不兼容，不能直接升级。
 
+## 界面截图
+
+| 节点 | 用户 |
+|---|---|
+| ![节点](media/zh-CN/nodes.png) | ![用户](media/zh-CN/users.png) |
+| **套餐** | **证书** |
+| ![套餐](media/zh-CN/plans.png) | ![证书](media/zh-CN/certificates.png) |
+
 ## 安装旧版
 
 当前可安装的版本是 0.3.2：
