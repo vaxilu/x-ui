@@ -51,8 +51,9 @@ export class Formatter {
   }
 
   // 带宽限速；Mbps 各语言通用，不用 Intl 的 megabit-per-second（各语言写法不一）
+  // 首尾是 Unicode 方向隔离符（LRI、PDI），否则在从右到左的文字里会排成「Mbps 50」
   mbps(value: number): string {
-    return `${this.numberFormat.format(value)} Mbps`
+    return `\u2066${this.numberFormat.format(value)} Mbps\u2069`
   }
 
   // 「1.2 / 3.8 GB」：两个数共用按总量选出的单位
