@@ -1,0 +1,110 @@
+package router
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"x-ui/backend/controller"
+	"x-ui/backend/middleware"
+	"x-ui/backend/service"
+	"x-ui/backend/view"
+)
+
+type Deps struct {
+	Users      *service.UserService
+	Tokens     *service.TokenService
+	Limiter    *service.LoginLimiter
+	Nodes      *service.NodeService
+	Groups     *service.NodeGroupService
+	Plans      *service.PlanService
+	Inbounds   *service.InboundService
+	DNS        *service.DNSAccountService
+	Certs      *service.CertificateService
+	NodeStatus *service.NodeStatusStore
+	CoreSync   *service.CoreSyncService
+	CoreStatus *service.CoreStatusStore
+}
+
+func New(d Deps) (*gin.Engine, error) {
+	r := gin.New()
+	r.Use(gin.Logger(), gin.Recovery())
+	// 不信任任何代理头，否则 X-Forwarded-For 可被伪造来绕过登录失败限制
+	if err := r.SetTrustedProxies(nil); err != nil {
+		return nil, err
+	}
+
+	auth := controller.NewAuthController(d.Users, d.Tokens, d.Limiter)
+	requireLogin := middleware.NewAuth(d.Users, d.Tokens).RequireLogin
+
+	api := r.Group("/api")
+	admin := api.Group("", middleware.BodyLimit(1<<20))
+	admin.POST("/login", auth.Login)
+
+	authed := admin.Group("", requireLogin)
+	authed.GET("/me", auth.Me)
+
+	nodes := controller.NewNodeController(d.Nodes, d.NodeStatus, d.CoreStatus)
+	authed.GET("/nodes", nodes.List)
+	authed.POST("/nodes", nodes.Create)
+	authed.GET("/nodes/:id", nodes.Get)
+	authed.PUT("/nodes/:id", nodes.Update)
+	authed.DELETE("/nodes/:id", nodes.Delete)
+	authed.POST("/nodes/:id/token", nodes.ResetToken)
+
+	groups := controller.NewNodeGroupController(d.Groups)
+	authed.GET("/groups", groups.List)
+	authed.POST("/groups", groups.Create)
+	authed.PUT("/groups/:id", groups.Update)
+	authed.DELETE("/groups/:id", groups.Delete)
+
+	plans := controller.NewPlanController(d.Plans)
+	authed.GET("/plans", plans.List)
+	authed.POST("/plans", plans.Create)
+	authed.PUT("/plans/:id", plans.Update)
+	authed.DELETE("/plans/:id", plans.Delete)
+
+	users := controller.NewUserController(d.Users)
+	authed.GET("/users", users.List)
+	authed.POST("/users", users.Create)
+	authed.PUT("/users/:id", users.Update)
+	authed.DELETE("/users/:id", users.Delete)
+	authed.POST("/users/:id/uuid", users.ResetUUID)
+	authed.POST("/users/:id/traffic/reset", users.ResetTraffic)
+
+	inbounds := controller.NewInboundController(d.Inbounds)
+	authed.GET("/nodes/:id/inbounds", inbounds.List)
+	authed.POST("/nodes/:id/inbounds", inbounds.Create)
+	authed.PUT("/inbounds/:id", inbounds.Update)
+	authed.DELETE("/inbounds/:id", inbounds.Delete)
+
+	dns := controller.NewDNSAccountController(d.DNS)
+	authed.GET("/dns/providers", dns.Providers)
+	authed.GET("/dns/accounts", dns.List)
+	authed.POST("/dns/accounts", dns.Create)
+	authed.PUT("/dns/accounts/:id", dns.Update)
+	authed.DELETE("/dns/accounts/:id", dns.Delete)
+
+	certs := controller.NewCertificateController(d.Certs)
+	authed.GET("/certificates", certs.List)
+	authed.POST("/certificates", certs.Create)
+	authed.PUT("/certificates/:id", certs.Update)
+	authed.POST("/certificates/:id/renew", certs.Renew)
+	authed.DELETE("/certificates/:id", certs.Delete)
+
+	proxyAPI := controller.NewProxyController()
+	authed.GET("/proxy/capabilities", proxyAPI.Capabilities)
+	authed.POST("/proxy/reality-keypair", proxyAPI.RealityKeyPair)
+
+	server := controller.NewServerController(d.NodeStatus, d.CoreSync)
+	// 内核一次上报全部用户的流量和在线 IP，用户多时超过 1 MB；令牌在读取请求体之前校验
+	nodeAPI := api.Group("/server", middleware.NewNodeAuth(d.Nodes).RequireNode, middleware.BodyLimit(16<<20))
+	nodeAPI.POST("/report", server.Report)
+	nodeAPI.POST("/cores/:core/sync", server.SyncCore)
+
+	r.NoRoute(func(c *gin.Context) {
+		view.Fail(c, http.StatusNotFound, "接口不存在")
+	})
+
+	return r, nil
+}

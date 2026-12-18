@@ -1,0 +1,25 @@
+package model
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"time"
+)
+
+type Node struct {
+	ID        uint   `gorm:"primaryKey"`
+	Name      string `gorm:"size:255;uniqueIndex;not null"`
+	Address   string `gorm:"size:255;not null"`
+	Token     string `gorm:"size:64;uniqueIndex;not null"`
+	Remark    string `gorm:"size:255;not null;default:''"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// NewToken 生成 32 字节随机数的 hex 作为新令牌，写入 Token 并返回
+func (n *Node) NewToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b) // crypto/rand.Read 不会返回错误
+	n.Token = hex.EncodeToString(b)
+	return n.Token
+}
