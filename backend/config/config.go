@@ -47,6 +47,8 @@ name = xui
 directory = https://acme-v02.api.letsencrypt.org/directory
 `
 
+var errLegacyDB = errors.New("这是旧版 x-ui（0.3.x）的数据库，与新版不兼容，不能直接升级；请备份后移走该文件，或改用其他数据库")
+
 type Config struct {
 	// Dir 是配置目录，面板使用和保存的文件都放在这里
 	Dir  string   `ini:"-"`
@@ -164,7 +166,7 @@ func (d Database) Open() (*gorm.DB, error) {
 	default:
 		return nil, fmt.Errorf("不支持的数据库类型: %q", d.Type)
 	}
-	return gorm.Open(dialector, &gorm.Config{
+	db, err := gorm.Open(dialector, &gorm.Config{
 		// 不记录「查无记录」，SQL 只打印占位符：用户输入（可能是误填的密码）不进日志
 		Logger: logger.New(log.New(os.Stderr, "\n", log.LstdFlags), logger.Config{
 			SlowThreshold:             200 * time.Millisecond,
@@ -173,4 +175,12 @@ func (d Database) Open() (*gorm.DB, error) {
 			ParameterizedQueries:      true,
 		}),
 	})
+	if err != nil {
+		return nil, err
+	}
+	// 0.3.x 默认使用同一个数据库文件，表名相同但结构不兼容，必须在迁移前拦住；stream_settings 列只有旧版才有
+	if db.Migrator().HasColumn("inbounds", "stream_settings") {
+		return nil, errLegacyDB
+	}
+	return db, nil
 }

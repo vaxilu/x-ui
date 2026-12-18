@@ -1,13 +1,14 @@
 import { Check, ChevronsUpDown } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { ApiError } from '@/api/client'
 import type { GroupItem } from '@/api/group'
 import type { InboundInput } from '@/api/inbound'
-import { NodeApi, type NodeDetail, type NodeItem } from '@/api/node'
+import { NodeApi, type CoreVersions, type NodeDetail, type NodeItem } from '@/api/node'
 import { NodeInbounds } from '@/components/node/NodeInbounds'
+import { VersionSelect } from '@/components/node/VersionSelect'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -18,7 +19,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
-type RequiredField = 'name' | 'address'
+type RequiredField = 'name' | 'address' | 'xrayVersion'
+
+const REQUIRED_MESSAGES = {
+  name: 'node.form.nameRequired',
+  address: 'node.form.addressRequired',
+  xrayVersion: 'node.form.xrayVersionRequired',
+} as const satisfies Record<RequiredField, string>
 
 // 多选分组：弹层里可搜索，选中的分组以标签显示在触发按钮上
 function GroupSelect({
@@ -97,6 +104,9 @@ export function NodeFormModal({
   const [address, setAddress] = useState('')
   const [remark, setRemark] = useState('')
   const [groupIds, setGroupIds] = useState<number[]>([])
+  const [xrayVersion, setXrayVersion] = useState('')
+  const [versions, setVersions] = useState<CoreVersions | null>(null)
+  const [versionsLoading, setVersionsLoading] = useState(false)
   // 添加节点时暂存的协议，随节点一起提交
   const [inbounds, setInbounds] = useState<InboundInput[]>([])
   const [errors, setErrors] = useState<Partial<Record<RequiredField, string>>>({})
@@ -112,16 +122,49 @@ export function NodeFormModal({
       setAddress(node?.address ?? '')
       setRemark(node?.remark ?? '')
       setGroupIds([...(node?.group_ids ?? [])])
+      setXrayVersion(node?.xray_version ?? '')
+      setVersions(null)
+      setVersionsLoading(true)
       setInbounds([])
       setErrors({})
       setNameTaken(false)
     }
   }
 
+  function showError(err: unknown) {
+    const key = NodeApi.errorKey(err)
+    if (key) {
+      toast.error(t(key as 'error.server'))
+    }
+  }
+
+  const onVersions = useEffectEvent((list: CoreVersions) => {
+    setVersions(list)
+    if (!node) {
+      setXrayVersion((v) => v || list.latest)
+      setErrors((e) => ({ ...e, xrayVersion: undefined }))
+    }
+  })
+  const onVersionsError = useEffectEvent(showError)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    let current = true
+    NodeApi.xrayVersions()
+      .then(
+        (list) => current && onVersions(list),
+        (err) => current && onVersionsError(err),
+      )
+      .finally(() => current && setVersionsLoading(false))
+    return () => {
+      current = false
+    }
+  }, [open])
+
   function validate(field: RequiredField, value: string) {
-    const message = value.trim()
-      ? undefined
-      : t(field === 'name' ? 'node.form.nameRequired' : 'node.form.addressRequired')
+    const message = value.trim() ? undefined : t(REQUIRED_MESSAGES[field])
     setErrors((e) => ({ ...e, [field]: message }))
     return !message
   }
@@ -131,11 +174,17 @@ export function NodeFormModal({
     if (loading) {
       return
     }
-    const ok = [validate('name', name), validate('address', address)].every(Boolean)
+    const ok = [validate('name', name), validate('address', address), validate('xrayVersion', xrayVersion)].every(Boolean)
     if (!ok) {
       return
     }
-    const input = { name: name.trim(), address: address.trim(), remark: remark.trim(), group_ids: groupIds }
+    const input = {
+      name: name.trim(),
+      address: address.trim(),
+      remark: remark.trim(),
+      group_ids: groupIds,
+      xray_version: xrayVersion,
+    }
     setLoading(true)
     try {
       if (node) {
@@ -149,10 +198,7 @@ export function NodeFormModal({
         setNameTaken(true)
         return
       }
-      const key = NodeApi.errorKey(err)
-      if (key) {
-        toast.error(t(key as 'error.server'))
-      }
+      showError(err)
     } finally {
       setLoading(false)
     }
@@ -205,6 +251,21 @@ export function NodeFormModal({
             <Field>
               <FieldLabel htmlFor="node-groups">{t('node.form.groups')}</FieldLabel>
               <GroupSelect id="node-groups" groups={groups} value={groupIds} onChange={setGroupIds} />
+            </Field>
+            <Field data-invalid={!!errors.xrayVersion}>
+              <FieldLabel htmlFor="node-xray-version">{t('node.form.xrayVersion')}</FieldLabel>
+              <VersionSelect
+                id="node-xray-version"
+                versions={versions}
+                loading={versionsLoading}
+                invalid={!!errors.xrayVersion}
+                value={xrayVersion}
+                onChange={(v) => {
+                  setXrayVersion(v)
+                  validate('xrayVersion', v)
+                }}
+              />
+              <FieldError>{errors.xrayVersion}</FieldError>
             </Field>
             <NodeInbounds nodeId={node?.id ?? null} staged={inbounds} onStagedChange={setInbounds} />
           </FieldGroup>

@@ -1,0 +1,14 @@
+[Unit]
+Description=x-ui node server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/x-ui-server/x-ui-server
+Restart=on-failure
+RestartSec=5
+# 内核因内存不足被系统结束时不停掉整个服务，由服务端重新启动内核
+OOMPolicy=continue
+
+[Install]
+WantedBy=multi-user.target

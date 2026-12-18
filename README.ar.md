@@ -38,7 +38,7 @@
 <div dir="ltr">
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/0.3.2/install.sh) 0.3.2
 ```
 
 </div>

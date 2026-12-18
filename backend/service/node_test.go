@@ -38,7 +38,7 @@ func TestNodeStatusOnlineWindow(t *testing.T) {
 	if _, _, ok := s.Get(1); ok {
 		t.Fatal("未上报的节点不应有状态")
 	}
-	s.Report(1, "0.1.0", SystemStatus{CPU: 1})
+	s.Report(1, "0.1.0", false, SystemStatus{CPU: 1})
 
 	now = now.Add(nodeOnlineWindow)
 	if _, online, _ := s.Get(1); !online {

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,5 +111,19 @@ func TestLoadInvalid(t *testing.T) {
 				t.Fatalf("应返回带文件路径的错误，得到 %v", err)
 			}
 		})
+	}
+}
+
+func TestOpenRejectsLegacyDatabase(t *testing.T) {
+	d := Database{Type: SQLite, Path: filepath.Join(t.TempDir(), "x-ui.db")}
+	db, err := d.Open()
+	if err != nil {
+		t.Fatalf("空数据库应能打开: %v", err)
+	}
+	if err := db.Exec("CREATE TABLE inbounds (id integer PRIMARY KEY, stream_settings text)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Open(); !errors.Is(err, errLegacyDB) {
+		t.Fatalf("应拒绝旧版数据库，实际 %v", err)
 	}
 }

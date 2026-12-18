@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Clipboard } from '@/utils/clipboard'
 
-// shortcut: 安装脚本尚未发布，发布后确认此地址
 const INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/vaxilu/x-ui/main/install-server.sh'
 
 // node 不为 null 时显示
@@ -22,17 +21,19 @@ export function NodeInstallModal({ node, onClose }: { node: NodeDetail | null; o
   const [prevNode, setPrevNode] = useState(node)
   const [name, setName] = useState(node?.name ?? '')
   const [token, setToken] = useState(node?.token ?? '')
+  const [version, setVersion] = useState(node?.install_version ?? '')
   if (node !== prevNode) {
     setPrevNode(node)
     if (node) {
       setName(node.name)
       setToken(node.token)
+      setVersion(node.install_version)
     }
   }
   const [resetOpen, setResetOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
 
-  const command = `bash <(curl -Ls ${INSTALL_SCRIPT_URL}) ${location.origin} ${token}`
+  const command = `bash <(curl -Ls ${INSTALL_SCRIPT_URL}) ${location.origin} ${token} ${version}`
 
   async function copy(text: string) {
     try {

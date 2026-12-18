@@ -223,6 +223,9 @@ export default {
     },
     online: 'متصلة',
     offline: 'غير متصلة',
+    updateFailed: 'فشل التحديث',
+    updating: 'جارٍ التحديث',
+    xray: 'النواة {{version}}',
     reportedAgo: 'آخر تقرير {{time}}',
     column: {
       node: 'العقدة',
@@ -249,6 +252,9 @@ export default {
       inbounds: 'البروتوكولات',
       nameRequired: 'أدخل الاسم',
       addressRequired: 'أدخل العنوان',
+      xrayVersion: 'إصدار النواة',
+      xrayVersionRequired: 'يُرجى اختيار إصدار النواة',
+      latest: 'الأحدث',
       nameExists: 'هذا الاسم مستخدم بالفعل',
     },
     install: {
@@ -259,6 +265,12 @@ export default {
       resetConfirm: 'سيتوقف الرمز القديم عن العمل فورًا بعد إعادة التعيين.',
       reset: 'إعادة تعيين',
     },
+    upgrade: {
+      button: 'تحديث النواة',
+      content: 'ستُحدَّث النواة إلى أحدث إصدار {{version}}. عدد العُقد: {{n}}. سينقطع الاتصال بالوكيل لفترة وجيزة أثناء التحديث.',
+      confirm: 'تحديث',
+      none: 'جميع الأنوية على أحدث إصدار {{version}}',
+    },
     delete: {
       title: 'حذف العقدة',
       content: 'هل تريد حذف «{{name}}»؟',
@@ -266,6 +278,7 @@ export default {
     },
     error: {
       invalid: 'البيانات المُدخلة غير صالحة',
+      versions: 'تعذّر الحصول على إصدارات النواة',
       notFound: 'العقدة غير موجودة',
     },
   },

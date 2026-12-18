@@ -22,6 +22,9 @@ import (
 	"x-ui/backend/web"
 )
 
+// Version 在发布构建时用 -ldflags "-X main.Version=..." 覆盖
+var Version = "dev"
+
 func main() {
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		os.Exit((&command.Runner{Out: os.Stdout, Err: os.Stderr}).Run(os.Args[1:]))
@@ -75,27 +78,29 @@ func main() {
 
 	coreStatus := service.NewCoreStatusStore()
 	r, err := router.New(router.Deps{
-		Users:      users,
-		Tokens:     service.NewTokenService(secret, 7*24*time.Hour),
-		Limiter:    service.NewLoginLimiter(5, 15*time.Minute, 15*time.Minute),
-		Nodes:      service.NewNodeService(db),
-		Groups:     service.NewNodeGroupService(db),
-		Plans:      service.NewPlanService(db, utcNow),
-		Inbounds:   service.NewInboundService(db),
-		DNS:        service.NewDNSAccountService(db),
-		Certs:      service.NewCertificateService(db, worker, utcNow),
-		NodeStatus: service.NewNodeStatusStore(),
-		CoreSync:   service.NewCoreSyncService(db, users, coreStatus),
-		CoreStatus: coreStatus,
-		Subs:       service.NewSubscriptionService(db, users),
-		Settings:   settings,
-		WebCert:    webCert,
-		Pages:      web.Files(),
+		Users:        users,
+		Tokens:       service.NewTokenService(secret, 7*24*time.Hour),
+		Limiter:      service.NewLoginLimiter(5, 15*time.Minute, 15*time.Minute),
+		Nodes:        service.NewNodeService(db),
+		Groups:       service.NewNodeGroupService(db),
+		Plans:        service.NewPlanService(db, utcNow),
+		Inbounds:     service.NewInboundService(db),
+		DNS:          service.NewDNSAccountService(db),
+		Certs:        service.NewCertificateService(db, worker, utcNow),
+		NodeStatus:   service.NewNodeStatusStore(),
+		CoreSync:     service.NewCoreSyncService(db, users, coreStatus),
+		CoreStatus:   coreStatus,
+		CoreReleases: service.NewCoreReleaseService(service.XrayReleasesURL, time.Now),
+		Subs:         service.NewSubscriptionService(db, users),
+		Settings:     settings,
+		WebCert:      webCert,
+		Version:      Version,
+		Pages:        web.Files(),
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("配置目录 %s，监听 %s", cfg.Dir, cfg.Web.Listen)
+	log.Printf("x-ui 面板 %s 启动，配置目录 %s，监听 %s", Version, cfg.Dir, cfg.Web.Listen)
 	l, err := net.Listen("tcp", cfg.Web.Listen)
 	if err != nil {
 		log.Fatal(err)

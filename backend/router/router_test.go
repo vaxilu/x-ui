@@ -18,6 +18,8 @@ import (
 	"x-ui/backend/service"
 )
 
+const testVersion = "1.2.3"
+
 func newTestRouter(t *testing.T) (*gin.Engine, string) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -50,10 +52,13 @@ func newTestRouter(t *testing.T) (*gin.Engine, string) {
 		NodeStatus: service.NewNodeStatusStore(),
 		CoreSync:   service.NewCoreSyncService(db, users, coreStatus),
 		CoreStatus: coreStatus,
-		Subs:       service.NewSubscriptionService(db, users),
-		Settings:   service.NewSettingService(db, webCert, time.Now),
-		WebCert:    webCert,
-		Pages:      fstest.MapFS{"index.html": {Data: []byte("<html>")}, "assets/a-1.js": {Data: []byte("js")}},
+		// 没有程序监听的地址，用来测试连不上 GitHub
+		CoreReleases: service.NewCoreReleaseService("http://127.0.0.1:1", time.Now),
+		Subs:         service.NewSubscriptionService(db, users),
+		Settings:     service.NewSettingService(db, webCert, time.Now),
+		WebCert:      webCert,
+		Version:      testVersion,
+		Pages:        fstest.MapFS{"index.html": {Data: []byte("<html>")}, "assets/a-1.js": {Data: []byte("js")}},
 	})
 	if err != nil {
 		t.Fatal(err)

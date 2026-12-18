@@ -16,7 +16,7 @@ import (
 var (
 	ErrNodeNotFound   = errors.New("节点不存在")
 	ErrNodeNameExists = errors.New("名称已存在")
-	ErrNodeInvalid    = errors.New("名称和地址不能为空，各字段最长 255 个字符")
+	ErrNodeInvalid    = errors.New("名称和地址不能为空，各字段最长 255 个字符，内核版本只能含字母、数字、点和连字符")
 	// ErrNodeGroupMissing 表示 group_ids 里有不存在的分组，属于请求内容错误
 	ErrNodeGroupMissing = errors.New("分组不存在")
 )
@@ -30,6 +30,8 @@ type NodeInput struct {
 	Remark  string `json:"remark"`
 	// GroupIDs 是节点所属的全部分组，修改时整体替换
 	GroupIDs []uint `json:"group_ids"`
+	// XrayVersion 为空表示不指定
+	XrayVersion string `json:"xray_version"`
 }
 
 // NewNodeInput 是创建节点时提交的内容：节点字段加上一起创建的入站
@@ -68,12 +70,13 @@ type NodeRecord struct {
 // normalize 去掉首尾空白并校验长度，名称和地址必填；分组 ID 去重并升序
 func (in NodeInput) normalize() (NodeInput, error) {
 	out := NodeInput{
-		Name:    strings.TrimSpace(in.Name),
-		Address: strings.TrimSpace(in.Address),
-		Remark:  strings.TrimSpace(in.Remark),
+		Name:        strings.TrimSpace(in.Name),
+		Address:     strings.TrimSpace(in.Address),
+		Remark:      strings.TrimSpace(in.Remark),
+		XrayVersion: strings.TrimSpace(in.XrayVersion),
 	}
 	out.GroupIDs = slices.Compact(slices.Sorted(slices.Values(in.GroupIDs)))
-	if out.Name == "" || out.Address == "" {
+	if out.Name == "" || out.Address == "" || out.XrayVersion != "" && !proxy.ValidVersion(out.XrayVersion) {
 		return out, ErrNodeInvalid
 	}
 	for _, s := range []string{out.Name, out.Address, out.Remark} {
@@ -159,7 +162,7 @@ func (s *NodeService) Create(in NewNodeInput) (*NodeRecord, error) {
 			return nil, &NodeInboundError{Index: i, Err: err}
 		}
 	}
-	node := model.Node{Name: nodeIn.Name, Address: nodeIn.Address, Remark: nodeIn.Remark}
+	node := model.Node{Name: nodeIn.Name, Address: nodeIn.Address, Remark: nodeIn.Remark, XrayVersion: nodeIn.XrayVersion}
 	node.NewToken()
 	var protocols map[uint][]proxy.Protocol
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -199,7 +202,7 @@ func (s *NodeService) Update(id uint, in NodeInput) (*NodeRecord, error) {
 		if err := s.checkNameFree(tx, in.Name, id); err != nil {
 			return err
 		}
-		node.Name, node.Address, node.Remark = in.Name, in.Address, in.Remark
+		node.Name, node.Address, node.Remark, node.XrayVersion = in.Name, in.Address, in.Remark, in.XrayVersion
 		if err := tx.Save(&node).Error; err != nil {
 			return err
 		}
@@ -216,6 +219,14 @@ func (s *NodeService) Update(id uint, in NodeInput) (*NodeRecord, error) {
 		return nil, err
 	}
 	return &NodeRecord{Node: node, GroupIDs: in.GroupIDs, Protocols: protocols[id]}, nil
+}
+
+// SetXrayVersion 把 ids 中各节点的内核改为同一个版本，忽略已不存在的节点
+func (s *NodeService) SetXrayVersion(ids []uint, version string) error {
+	if len(ids) == 0 || !proxy.ValidVersion(version) {
+		return ErrNodeInvalid
+	}
+	return s.db.Model(&model.Node{}).Where("id IN ?", ids).Updates(model.Node{XrayVersion: version}).Error
 }
 
 // Delete 删除节点及其分组关系、入站、流量批次

@@ -7,13 +7,15 @@ import (
 )
 
 type Node struct {
-	ID        uint   `gorm:"primaryKey"`
-	Name      string `gorm:"size:255;uniqueIndex;not null"`
-	Address   string `gorm:"size:255;not null"`
-	Token     string `gorm:"size:64;uniqueIndex;not null"`
-	Remark    string `gorm:"size:255;not null;default:''"`
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID      uint   `gorm:"primaryKey"`
+	Name    string `gorm:"size:255;uniqueIndex;not null"`
+	Address string `gorm:"size:255;not null"`
+	Token   string `gorm:"size:64;uniqueIndex;not null"`
+	Remark  string `gorm:"size:255;not null;default:''"`
+	// 节点应运行的 Xray 内核版本，空串表示没有指定，节点保持现有的内核
+	XrayVersion string `gorm:"size:64;not null;default:''"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // NewToken 生成新令牌，写入 Token 并返回

@@ -8,8 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"x-ui/proxy"
 	"x-ui/server/panel"
 )
+
+type fakeUpdater struct{ targets []proxy.ReportResponse }
+
+func (f *fakeUpdater) SetTarget(r proxy.ReportResponse) { f.targets = append(f.targets, r) }
+func (f *fakeUpdater) Failed() bool                     { return true }
 
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -36,18 +42,19 @@ func TestRunWaits(t *testing.T) {
 			t.Errorf("请求不对: %s %s %v", req.Method, req.URL.Path, req.Header)
 		}
 		var body panel.Report
-		if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.ServerVersion != "test" || body.System.MemTotal == 0 {
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil || body.ServerVersion != "test" || body.System.MemTotal == 0 || !body.UpdateFailed {
 			t.Errorf("请求体不对: %+v %v", body, err)
 		}
 		w.WriteHeader(statuses[calls])
-		w.Write([]byte(`{"msg":"x","data":null}`))
+		w.Write([]byte(`{"msg":"x","data":{"version":"1.2.3","cores":{"xray":"4.5.6"}}}`))
 		calls++
 	}))
 	defer srv.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	r := New(panel.New(srv.URL, token), "test")
+	updater := &fakeUpdater{}
+	r := New(panel.New(srv.URL, token), "test", updater)
 	var got []time.Duration
 	r.sleep = func(_ context.Context, d time.Duration) error {
 		got = append(got, d)
@@ -59,6 +66,9 @@ func TestRunWaits(t *testing.T) {
 	}
 	r.Run(ctx)
 
+	if len(updater.targets) != 2 || updater.targets[0].Version != "1.2.3" || updater.targets[0].Cores[proxy.Xray] != "4.5.6" {
+		t.Errorf("只有上报成功时才采用面板的版本，实际 %+v", updater.targets)
+	}
 	if len(got) != len(want) {
 		t.Fatalf("等待了 %d 次，应为 %d 次: %v", len(got), len(want), got)
 	}
@@ -75,7 +85,7 @@ func TestRunNetworkError(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	r := New(panel.New(srv.URL, token), "test")
+	r := New(panel.New(srv.URL, token), "test", &fakeUpdater{})
 	var got []time.Duration
 	r.sleep = func(_ context.Context, d time.Duration) error {
 		got = append(got, d)

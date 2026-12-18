@@ -14,21 +14,24 @@ import (
 )
 
 type Deps struct {
-	Users      *service.UserService
-	Tokens     *service.TokenService
-	Limiter    *service.LoginLimiter
-	Nodes      *service.NodeService
-	Groups     *service.NodeGroupService
-	Plans      *service.PlanService
-	Inbounds   *service.InboundService
-	DNS        *service.DNSAccountService
-	Certs      *service.CertificateService
-	NodeStatus *service.NodeStatusStore
-	CoreSync   *service.CoreSyncService
-	CoreStatus *service.CoreStatusStore
-	Subs       *service.SubscriptionService
-	Settings   *service.SettingService
-	WebCert    *service.WebCertificate
+	Users        *service.UserService
+	Tokens       *service.TokenService
+	Limiter      *service.LoginLimiter
+	Nodes        *service.NodeService
+	Groups       *service.NodeGroupService
+	Plans        *service.PlanService
+	Inbounds     *service.InboundService
+	DNS          *service.DNSAccountService
+	Certs        *service.CertificateService
+	NodeStatus   *service.NodeStatusStore
+	CoreSync     *service.CoreSyncService
+	CoreStatus   *service.CoreStatusStore
+	CoreReleases *service.CoreReleaseService
+	Subs         *service.SubscriptionService
+	Settings     *service.SettingService
+	WebCert      *service.WebCertificate
+	// 面板的版本
+	Version string
 	// 网页文件，为 nil 时只提供接口
 	Pages fs.FS
 }
@@ -60,13 +63,16 @@ func New(d Deps) (*gin.Engine, error) {
 	authed.GET("/settings", settings.Get)
 	authed.PUT("/settings", settings.Update)
 
-	nodes := controller.NewNodeController(d.Nodes, d.NodeStatus, d.CoreStatus)
+	nodes := controller.NewNodeController(d.Nodes, d.NodeStatus, d.CoreStatus, d.Version)
 	authed.GET("/nodes", nodes.List)
 	authed.POST("/nodes", nodes.Create)
 	authed.GET("/nodes/:id", nodes.Get)
 	authed.PUT("/nodes/:id", nodes.Update)
+	authed.PUT("/nodes/xray-version", nodes.SetXrayVersion)
 	authed.DELETE("/nodes/:id", nodes.Delete)
 	authed.POST("/nodes/:id/token", nodes.ResetToken)
+
+	authed.GET("/cores/xray/versions", controller.NewCoreController(d.CoreReleases).Versions)
 
 	groups := controller.NewNodeGroupController(d.Groups)
 	authed.GET("/groups", groups.List)
@@ -117,7 +123,7 @@ func New(d Deps) (*gin.Engine, error) {
 	authed.GET("/proxy/capabilities", proxyAPI.Capabilities)
 	authed.POST("/proxy/reality-keypair", proxyAPI.RealityKeyPair)
 
-	server := controller.NewServerController(d.NodeStatus, d.CoreSync)
+	server := controller.NewServerController(d.NodeStatus, d.CoreSync, d.Version)
 	// 内核一次上报全部用户的流量和在线 IP，用户多时超过 1 MB；令牌在读取请求体之前校验
 	nodeAPI := api.Group("/server", middleware.NewNodeAuth(d.Nodes).RequireNode, middleware.BodyLimit(16<<20))
 	nodeAPI.POST("/report", server.Report)

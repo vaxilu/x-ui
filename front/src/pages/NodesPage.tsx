@@ -1,4 +1,4 @@
-import { Plus, Server } from 'lucide-react'
+import { CircleFadingArrowUp, Plus, Server } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -123,6 +123,10 @@ export default function NodesPage() {
   // 关闭动画期间保留被删除节点，确认框里的名称不跳变
   const [deleteNode, setDeleteNode] = useState<NodeItem | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  // 待确认的内核更新，关闭动画期间保留内容
+  const [upgrade, setUpgrade] = useState<{ version: string; ids: number[] }>({ version: '', ids: [] })
+  const [upgradeOpen, setUpgradeOpen] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   const formatter = useMemo(() => new Formatter(i18n.resolvedLanguage ?? 'en-US'), [i18n.resolvedLanguage])
   const groupMap = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups])
@@ -244,7 +248,14 @@ export default function NodesPage() {
         .map((node) => {
           const f = formatter
           const s = node.online ? node.system : null
-          const versionAndRemark = [node.server_version && `v${node.server_version}`, node.remark]
+          const xray = node.cores.find((c) => c.core === 'xray')?.version
+          const updating = node.online && xray && node.xray_version && xray !== node.xray_version
+          const versionAndRemark = [
+            node.update_failed ? t('node.updateFailed') : updating && t('node.updating'),
+            node.server_version && `v${node.server_version}`,
+            xray && t('node.xray', { version: xray }),
+            node.remark,
+          ]
             .filter(Boolean)
             .join(' · ')
           const reported = node.reported_at ? t('node.reportedAgo', { time: f.relative(node.reported_at, now) }) : ''
@@ -289,6 +300,35 @@ export default function NodesPage() {
     } catch (err) {
       showError(err)
     }
+  }
+
+  // 只更新当前筛选出的节点，便于按分组分批更新
+  async function openUpgrade() {
+    setChecking(true)
+    try {
+      const { latest } = await NodeApi.xrayVersions()
+      const ids = rows.filter(({ node }) => node.xray_version !== latest).map(({ node }) => node.id)
+      if (ids.length === 0) {
+        toast.success(t('node.upgrade.none', { version: latest }))
+        return
+      }
+      setUpgrade({ version: latest, ids })
+      setUpgradeOpen(true)
+    } catch (err) {
+      showError(err)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  async function confirmUpgrade() {
+    try {
+      await NodeApi.setXrayVersion(upgrade.ids, upgrade.version)
+      toast.success(t('common.saved'))
+    } catch (err) {
+      showError(err)
+    }
+    void load()
   }
 
   async function confirmDelete() {
@@ -385,7 +425,7 @@ export default function NodesPage() {
                       <StatusBadge online={node.online} />
                     </div>
                     {sub && (
-                      <div className="mt-1 truncate ps-4 text-xs text-muted-foreground" title={sub}>
+                      <div className="mt-1 line-clamp-2 ps-4 text-xs wrap-anywhere text-muted-foreground" title={sub}>
                         {sub}
                       </div>
                     )}
@@ -502,9 +542,9 @@ export default function NodesPage() {
     }
     return (
       <>
-        <div className="flex justify-between gap-3">
+        <div className="flex gap-3 max-md:flex-wrap">
           <Select value={filterValue} onValueChange={(v) => setFilter(GroupFilters.parse(v))}>
-            <SelectTrigger aria-label={t('node.filter.label')} className="w-50 max-md:min-w-0 max-md:flex-1">
+            <SelectTrigger aria-label={t('node.filter.label')} className="w-50 max-md:w-full md:me-auto">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -517,6 +557,15 @@ export default function NodesPage() {
               ))}
             </SelectContent>
           </Select>
+          <Button
+            variant="outline"
+            disabled={checking || rows.length === 0}
+            onClick={openUpgrade}
+            className="max-md:min-w-0 max-md:flex-1"
+          >
+            {checking ? <Spinner /> : <CircleFadingArrowUp />}
+            {t('node.upgrade.button')}
+          </Button>
           <Button onClick={() => openForm(null)} className="max-md:min-w-0 max-md:flex-1">
             <Plus />
             {t('node.add')}
@@ -546,6 +595,14 @@ export default function NodesPage() {
         description={t('node.delete.content', { name: deleteNode?.name ?? '' })}
         confirmText={t('node.delete.confirm')}
         onConfirm={confirmDelete}
+      />
+      <ConfirmDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        title={t('node.upgrade.button')}
+        description={t('node.upgrade.content', { version: upgrade.version, n: upgrade.ids.length, count: upgrade.ids.length })}
+        confirmText={t('node.upgrade.confirm')}
+        onConfirm={confirmUpgrade}
       />
     </div>
   )

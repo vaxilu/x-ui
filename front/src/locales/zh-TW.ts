@@ -223,6 +223,9 @@ export default {
     },
     online: '線上',
     offline: '離線',
+    updateFailed: '更新失敗',
+    updating: '更新中',
+    xray: '核心 {{version}}',
     reportedAgo: '{{time}}回報',
     column: {
       node: '節點',
@@ -249,6 +252,9 @@ export default {
       inbounds: '協議',
       nameRequired: '請輸入名稱',
       addressRequired: '請輸入位址',
+      xrayVersion: '核心版本',
+      xrayVersionRequired: '請選擇核心版本',
+      latest: '最新版',
       nameExists: '名稱已存在',
     },
     install: {
@@ -259,6 +265,12 @@ export default {
       resetConfirm: '重設後舊權杖立即失效',
       reset: '重設',
     },
+    upgrade: {
+      button: '更新核心',
+      content: '將 {{n}} 個節點的核心更新到最新版 {{version}}，更新時代理會短暫中斷。',
+      confirm: '更新',
+      none: '核心都已是最新版 {{version}}',
+    },
     delete: {
       title: '刪除節點',
       content: '確定刪除「{{name}}」？',
@@ -266,6 +278,7 @@ export default {
     },
     error: {
       invalid: '輸入內容有誤',
+      versions: '取得核心版本失敗',
       notFound: '節點不存在',
     },
   },

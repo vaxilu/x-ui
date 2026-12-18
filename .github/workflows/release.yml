@@ -1,0 +1,44 @@
+# 推送版本标签（如 1.0.0）后构建面板和节点服务端的安装包，并创建草稿 Release
+name: release
+
+on:
+  push:
+    tags: ['[0-9]*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: '*/go.sum'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+          GOOS: linux
+        run: |
+          (cd front && npm ci && npm run build -- --outDir ../backend/web/dist --emptyOutDir)
+          ldflags="-s -w -X main.Version=$GITHUB_REF_NAME"
+          for arch in amd64 arm64; do
+            out=$PWD/dist/$arch
+            mkdir -p "$out/x-ui" "$out/x-ui-server"
+            (cd backend && GOARCH=$arch go build -trimpath -tags web -ldflags "$ldflags" -o "$out/x-ui/x-ui" .)
+            (cd server && GOARCH=$arch go build -trimpath -ldflags "$ldflags" -o "$out/x-ui-server/x-ui-server" .)
+            cp x-ui.service "$out/x-ui/"
+            cp x-ui-server.service "$out/x-ui-server/"
+            # 不能叫 x-ui-linux-*：旧版安装脚本会下载这个名字的文件并覆盖旧版
+            tar -czf "dist/x-ui-panel-linux-$arch.tar.gz" -C "$out" x-ui
+            tar -czf "dist/x-ui-server-linux-$arch.tar.gz" -C "$out" x-ui-server
+          done
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --draft --verify-tag --title "$GITHUB_REF_NAME"

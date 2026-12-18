@@ -21,8 +21,10 @@ type SystemStatus struct {
 
 type NodeStatus struct {
 	ServerVersion string
-	ReportedAt    time.Time
-	System        SystemStatus
+	// 节点最近一次更新服务端或内核失败
+	UpdateFailed bool
+	ReportedAt   time.Time
+	System       SystemStatus
 }
 
 func (st NodeStatus) Online(now time.Time) bool {
@@ -40,10 +42,10 @@ func NewNodeStatusStore() *NodeStatusStore {
 	return &NodeStatusStore{m: make(map[uint]NodeStatus), now: time.Now}
 }
 
-func (s *NodeStatusStore) Report(id uint, version string, sys SystemStatus) {
+func (s *NodeStatusStore) Report(id uint, version string, updateFailed bool, sys SystemStatus) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.m[id] = NodeStatus{ServerVersion: version, ReportedAt: s.now(), System: sys}
+	s.m[id] = NodeStatus{ServerVersion: version, UpdateFailed: updateFailed, ReportedAt: s.now(), System: sys}
 }
 
 // Get 返回节点最近一次上报及当前是否在线；面板启动后没收到过上报时 ok 为 false

@@ -13,25 +13,29 @@ import (
 )
 
 type NodeController struct {
-	nodes  *service.NodeService
-	status *service.NodeStatusStore
-	cores  *service.CoreStatusStore
+	nodes   *service.NodeService
+	status  *service.NodeStatusStore
+	cores   *service.CoreStatusStore
+	version string
 }
 
-func NewNodeController(nodes *service.NodeService, status *service.NodeStatusStore, cores *service.CoreStatusStore) *NodeController {
-	return &NodeController{nodes: nodes, status: status, cores: cores}
+func NewNodeController(nodes *service.NodeService, status *service.NodeStatusStore, cores *service.CoreStatusStore, version string) *NodeController {
+	return &NodeController{nodes: nodes, status: status, cores: cores, version: version}
 }
 
 type nodeView struct {
-	ID            uint                  `json:"id"`
-	Name          string                `json:"name"`
-	Address       string                `json:"address"`
-	Remark        string                `json:"remark"`
+	ID      uint   `json:"id"`
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Remark  string `json:"remark"`
+	// 指定的内核版本，正在运行的版本在 Cores 中
+	XrayVersion   string                `json:"xray_version"`
 	GroupIDs      []uint                `json:"group_ids"`
 	Protocols     []proxy.Protocol      `json:"protocols"`
 	Online        bool                  `json:"online"`
 	ReportedAt    *time.Time            `json:"reported_at"`
 	ServerVersion string                `json:"server_version"`
+	UpdateFailed  bool                  `json:"update_failed"`
 	System        *service.SystemStatus `json:"system"`
 	// 只列出面板启动后同步过的内核
 	Cores []coreView `json:"cores"`
@@ -48,6 +52,8 @@ type coreView struct {
 type nodeDetailView struct {
 	nodeView
 	Token string `json:"token"`
+	// 安装命令使用的节点服务端版本，与面板相同
+	InstallVersion string `json:"install_version"`
 }
 
 type tokenView struct {
@@ -56,7 +62,7 @@ type tokenView struct {
 
 // view 合并节点数据与内存中的运行状态
 func (n *NodeController) view(node *service.NodeRecord) nodeView {
-	v := nodeView{ID: node.ID, Name: node.Name, Address: node.Address, Remark: node.Remark, GroupIDs: node.GroupIDs, Protocols: node.Protocols}
+	v := nodeView{ID: node.ID, Name: node.Name, Address: node.Address, Remark: node.Remark, XrayVersion: node.XrayVersion, GroupIDs: node.GroupIDs, Protocols: node.Protocols}
 	if v.Protocols == nil {
 		v.Protocols = []proxy.Protocol{}
 	}
@@ -68,6 +74,7 @@ func (n *NodeController) view(node *service.NodeRecord) nodeView {
 		v.Online = online
 		v.ReportedAt = &st.ReportedAt
 		v.ServerVersion = st.ServerVersion
+		v.UpdateFailed = st.UpdateFailed
 		v.System = &st.System
 	}
 	v.Cores = []coreView{}
@@ -80,7 +87,7 @@ func (n *NodeController) view(node *service.NodeRecord) nodeView {
 }
 
 func (n *NodeController) detail(node *service.NodeRecord) nodeDetailView {
-	return nodeDetailView{nodeView: n.view(node), Token: node.Token}
+	return nodeDetailView{nodeView: n.view(node), Token: node.Token, InstallVersion: n.version}
 }
 
 func (n *NodeController) List(c *gin.Context) {
@@ -139,6 +146,25 @@ func (n *NodeController) Update(c *gin.Context) {
 		return
 	}
 	view.OK(c, n.view(node))
+}
+
+type xrayVersionRequest struct {
+	NodeIDs []uint `json:"node_ids"`
+	Version string `json:"version"`
+}
+
+// SetXrayVersion 批量指定节点的内核版本
+func (n *NodeController) SetXrayVersion(c *gin.Context) {
+	var req xrayVersionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		view.Fail(c, http.StatusBadRequest, service.ErrNodeInvalid.Error())
+		return
+	}
+	if err := n.nodes.SetXrayVersion(req.NodeIDs, req.Version); err != nil {
+		n.fail(c, err)
+		return
+	}
+	view.OK(c, nil)
 }
 
 func (n *NodeController) Delete(c *gin.Context) {

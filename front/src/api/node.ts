@@ -1,5 +1,5 @@
 import { api, ApiError } from './client'
-import type { Protocol } from '@/api/proxy'
+import type { Core, Protocol } from '@/api/proxy'
 import type { InboundInput } from '@/api/inbound'
 
 export interface SystemStatus {
@@ -16,6 +16,12 @@ export interface SystemStatus {
   uptime: number
 }
 
+// 可以安装的内核版本，versions 从新到旧
+export interface CoreVersions {
+  latest: string
+  versions: string[]
+}
+
 export interface NodeItem {
   id: number
   name: string
@@ -26,7 +32,13 @@ export interface NodeItem {
   reported_at: string | null
   // 没有上报过时为空字符串
   server_version: string
+  // 最近一次更新服务端或内核失败
+  update_failed: boolean
   system: SystemStatus | null
+  // 指定的内核版本，空字符串表示没有指定
+  xray_version: string
+  // 面板启动后同步过的内核，version 是正在运行的版本
+  cores: { core: Core; version: string }[]
   // 所属分组，按 id 升序
   group_ids: number[]
   // 已启用入站的协议，去重
@@ -35,6 +47,8 @@ export interface NodeItem {
 
 export interface NodeDetail extends NodeItem {
   token: string
+  // 安装命令使用的节点服务端版本
+  install_version: string
 }
 
 export interface NodeInput {
@@ -43,6 +57,7 @@ export interface NodeInput {
   remark: string
   // 整体替换节点的分组，空数组表示未分组
   group_ids: number[]
+  xray_version: string
 }
 
 // 创建节点时可一起提交协议，任何一个协议有误时节点也不创建
@@ -71,6 +86,15 @@ export class NodeApi {
     return api.delete<void>(`/nodes/${id}`)
   }
 
+  // 把这些节点的内核改为同一个版本
+  static setXrayVersion(ids: number[], version: string): Promise<void> {
+    return api.put<void>('/nodes/xray-version', { node_ids: ids, version })
+  }
+
+  static xrayVersions(): Promise<CoreVersions> {
+    return api.get<CoreVersions>('/cores/xray/versions')
+  }
+
   static resetToken(id: number): Promise<{ token: string }> {
     return api.post<{ token: string }>(`/nodes/${id}/token`)
   }
@@ -91,6 +115,8 @@ export class NodeApi {
         return 'node.error.notFound'
       case 409:
         return 'node.form.nameExists'
+      case 502:
+        return 'node.error.versions'
       default:
         return 'error.server'
     }

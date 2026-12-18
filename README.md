@@ -34,7 +34,7 @@
 当前可安装的版本是 0.3.2：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install.sh)
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/0.3.2/install.sh) 0.3.2
 ```
 
 旧版的代码和使用说明见 [0.3.2](https://github.com/vaxilu/x-ui/tree/0.3.2)。

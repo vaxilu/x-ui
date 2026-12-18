@@ -16,19 +16,22 @@ import (
 
 // ServerController 处理节点服务端和内核调用的接口
 type ServerController struct {
-	status *service.NodeStatusStore
-	cores  *service.CoreSyncService
+	status  *service.NodeStatusStore
+	cores   *service.CoreSyncService
+	version string
 }
 
-func NewServerController(status *service.NodeStatusStore, cores *service.CoreSyncService) *ServerController {
-	return &ServerController{status: status, cores: cores}
+func NewServerController(status *service.NodeStatusStore, cores *service.CoreSyncService, version string) *ServerController {
+	return &ServerController{status: status, cores: cores, version: version}
 }
 
 type reportRequest struct {
 	ServerVersion string                `json:"server_version"`
+	UpdateFailed  bool                  `json:"update_failed"`
 	System        *service.SystemStatus `json:"system"`
 }
 
+// Report 接收节点的系统状态，返回面板的版本和节点应运行的内核版本
 func (s *ServerController) Report(c *gin.Context) {
 	var req reportRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.System == nil ||
@@ -37,8 +40,13 @@ func (s *ServerController) Report(c *gin.Context) {
 		view.Fail(c, http.StatusBadRequest, "上报内容不合法")
 		return
 	}
-	s.status.Report(middleware.CurrentNode(c).ID, req.ServerVersion, *req.System)
-	view.OK(c, nil)
+	node := middleware.CurrentNode(c)
+	s.status.Report(node.ID, req.ServerVersion, req.UpdateFailed, *req.System)
+	resp := proxy.ReportResponse{Version: s.version, Cores: map[proxy.Core]string{}}
+	if node.XrayVersion != "" {
+		resp.Cores[proxy.Xray] = node.XrayVersion
+	}
+	view.OK(c, resp)
 }
 
 // SyncCore 接收内核上报的流量、在线 IP 和入站错误，返回它应运行的配置

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+
+	"x-ui/proxy"
 )
 
 func login(t *testing.T, r *gin.Engine, password string) map[string]string {
@@ -25,12 +27,15 @@ func login(t *testing.T, r *gin.Engine, password string) map[string]string {
 }
 
 type nodeResp struct {
-	ID         uint    `json:"id"`
-	Name       string  `json:"name"`
-	Token      string  `json:"token"`
-	Online     bool    `json:"online"`
-	ReportedAt *string `json:"reported_at"`
-	System     *struct {
+	ID             uint    `json:"id"`
+	Name           string  `json:"name"`
+	Token          string  `json:"token"`
+	Online         bool    `json:"online"`
+	ReportedAt     *string `json:"reported_at"`
+	UpdateFailed   bool    `json:"update_failed"`
+	InstallVersion string  `json:"install_version"`
+	XrayVersion    string  `json:"xray_version"`
+	System         *struct {
 		CPU float64 `json:"cpu"`
 	} `json:"system"`
 }
@@ -135,11 +140,18 @@ func TestServerReport(t *testing.T) {
 		}
 	}
 
-	if w := do(r, "POST", "/api/server/report", report, auth); w.Code != http.StatusOK {
+	w := do(r, "POST", "/api/server/report", strings.Replace(report, "{", `{"update_failed":true,`, 1), auth)
+	if w.Code != http.StatusOK {
 		t.Fatalf("上报: 期望 200，得到 %d %s", w.Code, w.Body)
 	}
+	if got := decode[proxy.ReportResponse](t, w.Body.Bytes()).Version; got != testVersion {
+		t.Fatalf("应返回面板的版本，实际 %q", got)
+	}
+	if node.InstallVersion != testVersion {
+		t.Fatalf("安装命令的版本应为 %s，实际 %q", testVersion, node.InstallVersion)
+	}
 	list := decode[[]nodeResp](t, do(r, "GET", "/api/nodes", "", h).Body.Bytes())
-	if len(list) != 1 || !list[0].Online || list[0].ReportedAt == nil || list[0].System == nil || list[0].System.CPU != 12.5 {
+	if len(list) != 1 || !list[0].Online || list[0].ReportedAt == nil || list[0].System == nil || list[0].System.CPU != 12.5 || !list[0].UpdateFailed {
 		t.Fatalf("上报后列表状态不符: %+v", list)
 	}
 
@@ -154,6 +166,50 @@ func TestServerReport(t *testing.T) {
 	do(r, "DELETE", "/api/nodes/"+itoa(node.ID), "", h)
 	if w := do(r, "POST", "/api/server/report", report, map[string]string{"Authorization": "Bearer " + newToken}); w.Code != http.StatusUnauthorized {
 		t.Fatalf("删除后上报: 期望 401，得到 %d", w.Code)
+	}
+}
+
+func TestXrayVersion(t *testing.T) {
+	r, password := newTestRouter(t)
+	h := login(t, r, password)
+	create := func(name, version string) nodeResp {
+		w := do(r, "POST", "/api/nodes", `{"name":"`+name+`","address":"x","xray_version":"`+version+`"}`, h)
+		if w.Code != http.StatusOK {
+			t.Fatalf("创建节点: %d %s", w.Code, w.Body)
+		}
+		return decode[nodeResp](t, w.Body.Bytes())
+	}
+	// 节点下次上报时得到的内核版本
+	target := func(n nodeResp) string {
+		w := do(r, "POST", "/api/server/report", `{"system":{}}`, map[string]string{"Authorization": "Bearer " + n.Token})
+		return decode[proxy.ReportResponse](t, w.Body.Bytes()).Cores[proxy.Xray]
+	}
+	a, b, c := create("a", "1.0.0"), create("b", " 1.0.0 "), create("c", "")
+	if a.XrayVersion != "1.0.0" || target(a) != "1.0.0" || target(b) != "1.0.0" || target(c) != "" {
+		t.Fatalf("下发的内核版本不对: %q %q %q", target(a), target(b), target(c))
+	}
+
+	for _, body := range []string{
+		``, `{}`, `{"node_ids":[],"version":"1.1.0"}`, `{"node_ids":[1],"version":""}`, `{"node_ids":[1],"version":"../x"}`, `{"node_ids":["1"],"version":"1.1.0"}`,
+	} {
+		if w := do(r, "PUT", "/api/nodes/xray-version", body, h); w.Code != http.StatusBadRequest {
+			t.Errorf("批量指定 %q: 期望 400，得到 %d", body, w.Code)
+		}
+	}
+	if w := do(r, "PUT", "/api/nodes/"+itoa(a.ID), `{"name":"a","address":"x","xray_version":"1/2"}`, h); w.Code != http.StatusBadRequest {
+		t.Errorf("修改为不合法的版本: 期望 400，得到 %d", w.Code)
+	}
+	if w := do(r, "PUT", "/api/nodes/xray-version", `{"node_ids":[`+itoa(a.ID)+`,`+itoa(c.ID)+`,999],"version":"1.1.0"}`, h); w.Code != http.StatusOK {
+		t.Fatalf("批量指定: %d %s", w.Code, w.Body)
+	}
+	if target(a) != "1.1.0" || target(b) != "1.0.0" || target(c) != "1.1.0" {
+		t.Fatalf("只应改动选中的节点: %q %q %q", target(a), target(b), target(c))
+	}
+	if w := do(r, "PUT", "/api/nodes/xray-version", `{}`, nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("未登录批量指定: 期望 401，得到 %d", w.Code)
+	}
+	if w := do(r, "GET", "/api/cores/xray/versions", "", h); w.Code != http.StatusBadGateway {
+		t.Errorf("连不上 GitHub: 期望 502，得到 %d", w.Code)
 	}
 }
 

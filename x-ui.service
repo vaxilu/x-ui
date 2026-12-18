@@ -1,12 +1,12 @@
 [Unit]
-Description=x-ui Service
-After=network.target
-Wants=network.target
+Description=x-ui panel
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-Type=simple
-WorkingDirectory=/usr/local/x-ui/
 ExecStart=/usr/local/x-ui/x-ui
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

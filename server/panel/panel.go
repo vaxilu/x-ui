@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"x-ui/proxy"
 )
 
 var (
@@ -21,7 +23,9 @@ var (
 
 type Report struct {
 	ServerVersion string `json:"server_version"`
-	System        System `json:"system"`
+	// 最近一次更新服务端或内核失败
+	UpdateFailed bool   `json:"update_failed"`
+	System       System `json:"system"`
 }
 
 // System 内存、磁盘单位为字节，网速为字节每秒，Uptime 为秒
@@ -47,33 +51,40 @@ func New(panelURL, token string) *Client {
 	return &Client{url: panelURL, token: token, http: &http.Client{Timeout: 15 * time.Second}}
 }
 
-func (c *Client) Report(ctx context.Context, r Report) error {
+// Report 上报一次，返回面板的答复
+func (c *Client) Report(ctx context.Context, r Report) (proxy.ReportResponse, error) {
+	var out struct {
+		Data proxy.ReportResponse `json:"data"`
+	}
 	body, err := json.Marshal(r)
 	if err != nil {
-		return err
+		return out.Data, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url+"/api/server/report", bytes.NewReader(body))
 	if err != nil {
-		return err
+		return out.Data, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return out.Data, err
 	}
 	defer resp.Body.Close()
 
 	switch resp.StatusCode {
 	case http.StatusOK:
-		return nil
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&out); err != nil {
+			return out.Data, fmt.Errorf("解析面板的答复: %w", err)
+		}
+		return out.Data, nil
 	case http.StatusBadRequest:
-		return fmt.Errorf("%w: %s", ErrBadRequest, c.errorMsg(resp))
+		return out.Data, fmt.Errorf("%w: %s", ErrBadRequest, c.errorMsg(resp))
 	case http.StatusUnauthorized:
-		return ErrUnauthorized
+		return out.Data, ErrUnauthorized
 	default:
-		return fmt.Errorf("面板返回 %s: %s", resp.Status, c.errorMsg(resp))
+		return out.Data, fmt.Errorf("面板返回 %s: %s", resp.Status, c.errorMsg(resp))
 	}
 }
 

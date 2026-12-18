@@ -221,6 +221,9 @@ export default {
     },
     online: '在线',
     offline: '离线',
+    updateFailed: '更新失败',
+    updating: '更新中',
+    xray: '内核 {{version}}',
     reportedAgo: '{{time}}上报',
     column: {
       node: '节点',
@@ -247,6 +250,9 @@ export default {
       inbounds: '协议',
       nameRequired: '请输入名称',
       addressRequired: '请输入地址',
+      xrayVersion: '内核版本',
+      xrayVersionRequired: '请选择内核版本',
+      latest: '最新版',
       nameExists: '名称已存在',
     },
     install: {
@@ -257,6 +263,12 @@ export default {
       resetConfirm: '重置后旧令牌立即失效',
       reset: '重置',
     },
+    upgrade: {
+      button: '更新内核',
+      content: '将 {{n}} 个节点的内核更新到最新版 {{version}}，更新时代理会短暂中断。',
+      confirm: '更新',
+      none: '内核都已是最新版 {{version}}',
+    },
     delete: {
       title: '删除节点',
       content: '确定删除「{{name}}」？',
@@ -264,6 +276,7 @@ export default {
     },
     error: {
       invalid: '输入内容有误',
+      versions: '获取内核版本失败',
       notFound: '节点不存在',
     },
   },

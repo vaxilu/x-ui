@@ -227,6 +227,9 @@ export default {
     },
     online: 'Online',
     offline: 'Offline',
+    updateFailed: 'Update failed',
+    updating: 'Updating',
+    xray: 'Core {{version}}',
     reportedAgo: 'Reported {{time}}',
     column: {
       node: 'Node',
@@ -253,6 +256,9 @@ export default {
       inbounds: 'Protocols',
       nameRequired: 'Enter a name',
       addressRequired: 'Enter an address',
+      xrayVersion: 'Core version',
+      xrayVersionRequired: 'Select a core version',
+      latest: 'Latest',
       nameExists: 'This name is already in use',
     },
     install: {
@@ -263,6 +269,13 @@ export default {
       resetConfirm: 'The old token will stop working immediately.',
       reset: 'Reset',
     },
+    upgrade: {
+      button: 'Update cores',
+      content_one: 'The core on {{n}} node will be updated to the latest version, {{version}}. Proxy connections will be briefly interrupted.',
+      content: 'The cores on {{n}} nodes will be updated to the latest version, {{version}}. Proxy connections will be briefly interrupted.',
+      confirm: 'Update',
+      none: 'All cores are already on the latest version, {{version}}',
+    },
     delete: {
       title: 'Delete node',
       content: 'Delete “{{name}}”?',
@@ -270,6 +283,7 @@ export default {
     },
     error: {
       invalid: 'Invalid input',
+      versions: 'Failed to get core versions',
       notFound: 'Node not found',
     },
   },
