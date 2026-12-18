@@ -25,6 +25,8 @@ export interface UserItem extends Omit<UserInput, 'password'> {
   // 字节
   traffic_up: number
   traffic_down: number
+  // RFC3339，下次自动清零的时间，null 表示不自动清零
+  traffic_reset_at: string | null
   status: UserStatus
   created_at: string
 }
@@ -42,6 +44,10 @@ export interface UserQuery {
 export interface UserPage {
   items: UserItem[]
   total: number
+}
+
+export interface Subscription {
+  token: string
 }
 
 export class UserApi {
@@ -89,6 +95,15 @@ export class UserApi {
 
   static resetTraffic(id: number): Promise<UserItem> {
     return api.post<UserItem>(`/users/${id}/traffic/reset`)
+  }
+
+  static subscription(id: number): Promise<Subscription> {
+    return api.get<Subscription>(`/users/${id}/subscription`)
+  }
+
+  // 同时更换订阅令牌和 UUID
+  static resetSubscription(id: number): Promise<Subscription> {
+    return api.post<Subscription>(`/users/${id}/subscription/reset`)
   }
 
   // 用户接口错误对应的文案 key；401 已由 ApiClient 跳转登录页，返回 null 表示不提示

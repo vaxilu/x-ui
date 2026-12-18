@@ -187,7 +187,7 @@ export default function DnsAccountsPage() {
             </Table>
           </div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
             {accounts.map((account) => (
               <Card key={account.id} className="gap-2 py-4">
                 <CardHeader className="px-4">

@@ -62,14 +62,41 @@ type User struct {
 	Enabled bool `gorm:"not null;default:false"`
 	// 旧库加列时为空串，由 UserService.EnsureAdmin 补齐
 	UUID string `gorm:"size:36;uniqueIndex;not null;default:''"`
+	// 订阅地址中的令牌。加列后已有用户同为空串，所以不用唯一索引；由 UserService.EnsureAdmin 补齐
+	SubToken string `gorm:"size:64;not null;default:'';index"`
 	// 0 表示没有套餐
 	PlanID      uint  `gorm:"not null;default:0;index"`
 	TrafficUp   int64 `gorm:"not null;default:0"`
 	TrafficDown int64 `gorm:"not null;default:0"`
+	// 下次自动清零流量的时间，UTC；nil 表示不自动清零
+	TrafficResetAt *time.Time `gorm:"index"`
 	// nil 表示不限，UTC
 	ExpireAt  *time.Time `gorm:"index"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// NewSubToken 生成新的订阅令牌，写入 SubToken 并返回
+func (u *User) NewSubToken() string {
+	u.SubToken = randomToken()
+	return u.SubToken
+}
+
+// ScheduleTrafficReset 重新计算 TrafficResetAt，plan 为用户所属套餐，无套餐时传 nil。
+// 原来的时间已到但还没清零、且仍需清零时保持原值，否则会漏掉这一次
+func (u *User) ScheduleTrafficReset(plan *Plan, now time.Time, loc *time.Location) {
+	anchor := u.CreatedAt
+	if u.ExpireAt != nil {
+		anchor = *u.ExpireAt
+	}
+	var next *time.Time
+	if plan != nil {
+		next = plan.TrafficReset.next(anchor, now, loc)
+	}
+	if next != nil && u.TrafficResetAt != nil && !u.TrafficResetAt.After(now) {
+		return
+	}
+	u.TrafficResetAt = next
 }
 
 // Status 按禁用、无套餐、到期、流量用完的顺序判断，plan 为用户所属套餐，无套餐时传 nil

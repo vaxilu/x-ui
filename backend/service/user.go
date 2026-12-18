@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"x-ui/backend/model"
 )
@@ -145,11 +146,14 @@ func (s *UserService) canLogin(user *model.User) bool {
 	return user.Role.CanLogin() && user.PasswordHash != ""
 }
 
-// EnsureAdmin 补齐旧库中管理员的角色和凭据，并在没有任何用户时创建 admin 账号，
+// EnsureAdmin 补齐旧库中管理员的角色和凭据、所有用户缺少的订阅令牌，并在没有任何用户时创建 admin 账号，
 // 返回生成的明文密码；已有用户时返回空串
 func (s *UserService) EnsureAdmin() (string, error) {
 	if err := s.upgradeLegacy(); err != nil {
 		return "", fmt.Errorf("升级旧的管理员账号: %w", err)
+	}
+	if err := s.fillSubTokens(); err != nil {
+		return "", fmt.Errorf("生成订阅令牌: %w", err)
 	}
 	var count int64
 	if err := s.db.Model(&model.User{}).Count(&count).Error; err != nil {
@@ -164,6 +168,7 @@ func (s *UserService) EnsureAdmin() (string, error) {
 		return "", err
 	}
 	admin := model.User{Username: "admin", PasswordHash: string(hash), Role: model.RoleAdmin, Enabled: true, UUID: uuid.NewString()}
+	admin.NewSubToken()
 	if err := s.db.Create(&admin).Error; err != nil {
 		return "", fmt.Errorf("创建 admin 账号: %w", err)
 	}
@@ -180,6 +185,19 @@ func (s *UserService) upgradeLegacy() error {
 	for _, u := range legacy {
 		err := s.db.Model(&model.User{ID: u.ID}).Updates(map[string]any{"role": model.RoleAdmin, "enabled": true, "uuid": uuid.NewString()}).Error
 		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *UserService) fillSubTokens() error {
+	var users []model.User
+	if err := s.db.Select("id").Where("sub_token = ?", "").Find(&users).Error; err != nil {
+		return err
+	}
+	for i := range users {
+		if err := s.db.Model(&users[i]).Update("sub_token", users[i].NewSubToken()).Error; err != nil {
 			return err
 		}
 	}
@@ -279,13 +297,14 @@ func (s *UserService) Create(in UserInput) (*UserRecord, error) {
 	}
 	user := model.User{
 		Username: in.Username, PasswordHash: hash, Role: in.Role, Remark: in.Remark, Enabled: in.Enabled,
-		UUID: uuid.NewString(), PlanID: in.PlanID, ExpireAt: in.ExpireAt,
+		UUID: uuid.NewString(), PlanID: in.PlanID, ExpireAt: in.ExpireAt, CreatedAt: s.now(),
 	}
+	user.NewSubToken()
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		if err := s.checkUsernameFree(tx, in.Username, 0); err != nil {
 			return err
 		}
-		if err := s.checkPlan(tx, in.PlanID); err != nil {
+		if err := s.scheduleReset(tx, &user); err != nil {
 			return err
 		}
 		return tx.Create(&user).Error
@@ -312,13 +331,11 @@ func (s *UserService) Update(actorID, id uint, in UserInput) (*UserRecord, error
 	}
 	var user model.User
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.First(&user, id).Error; err != nil {
+		// 加锁避免与自动清零互相用旧值覆盖；sqlite 的写事务本身互斥
+		if err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).First(&user, id).Error; err != nil {
 			return err
 		}
 		if err := s.checkUsernameFree(tx, in.Username, id); err != nil {
-			return err
-		}
-		if err := s.checkPlan(tx, in.PlanID); err != nil {
 			return err
 		}
 		hash := newHash
@@ -330,6 +347,9 @@ func (s *UserService) Update(actorID, id uint, in UserInput) (*UserRecord, error
 		}
 		user.Username, user.PasswordHash, user.Role, user.Remark = in.Username, hash, in.Role, in.Remark
 		user.Enabled, user.PlanID, user.ExpireAt = in.Enabled, in.PlanID, in.ExpireAt
+		if err := s.scheduleReset(tx, &user); err != nil {
+			return err
+		}
 		// 流量由节点上报累加，整行写回会覆盖期间新增的
 		return tx.Omit("traffic_up", "traffic_down").Save(&user).Error
 	})
@@ -358,6 +378,11 @@ func (s *UserService) Delete(actorID, id uint) error {
 
 func (s *UserService) ResetUUID(id uint) (*UserRecord, error) {
 	return s.update(id, map[string]any{"uuid": uuid.NewString()})
+}
+
+// ResetSubscription 同时更换订阅令牌和 UUID：拿到旧订阅地址的人已经能读到 UUID
+func (s *UserService) ResetSubscription(id uint) (*UserRecord, error) {
+	return s.update(id, map[string]any{"uuid": uuid.NewString(), "sub_token": new(model.User).NewSubToken()})
 }
 
 func (s *UserService) ResetTraffic(id uint) (*UserRecord, error) {
@@ -405,16 +430,23 @@ func (s *UserService) checkUsernameFree(tx *gorm.DB, username string, exceptID u
 	return nil
 }
 
-func (s *UserService) checkPlan(tx *gorm.DB, planID uint) error {
-	if planID == 0 {
-		return nil
+// scheduleReset 按用户当前的套餐和到期时间计算下次清零流量的时间；套餐不存在时返回 ErrUserPlanMissing
+func (s *UserService) scheduleReset(tx *gorm.DB, user *model.User) error {
+	var plan *model.Plan
+	if user.PlanID != 0 {
+		plan = &model.Plan{}
+		err := tx.First(plan, user.PlanID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrUserPlanMissing
+		}
+		if err != nil {
+			return err
+		}
 	}
-	var count int64
-	if err := tx.Model(&model.Plan{}).Where("id = ?", planID).Count(&count).Error; err != nil {
+	schedule, err := newTrafficSchedule(tx, s.now())
+	if err != nil {
 		return err
 	}
-	if count == 0 {
-		return ErrUserPlanMissing
-	}
+	user.ScheduleTrafficReset(plan, schedule.now, schedule.loc)
 	return nil
 }

@@ -22,6 +22,7 @@ export class Formatter {
   private readonly listFormat: Intl.ListFormat
   private readonly relativeFormat: Intl.RelativeTimeFormat
   private readonly dateFormat: Intl.DateTimeFormat
+  private readonly monthDayFormat: Intl.DateTimeFormat
 
   constructor(private readonly locale: string) {
     this.percentFormat = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
@@ -29,6 +30,7 @@ export class Formatter {
     this.listFormat = new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
     this.relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'always' })
     this.dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
+    this.monthDayFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
   }
 
   number(value: number): string {
@@ -86,6 +88,11 @@ export class Formatter {
   // RFC3339 时间按本地时区显示日期
   date(time: string): string {
     return this.dateFormat.format(Date.parse(time))
+  }
+
+  // 同 date，不带年份
+  monthDay(time: string): string {
+    return this.monthDayFormat.format(Date.parse(time))
   }
 
   private unitFormat(unit: string): Intl.NumberFormat {

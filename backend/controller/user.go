@@ -30,18 +30,19 @@ func NewUserController(users *service.UserService) *UserController {
 }
 
 type userView struct {
-	ID          uint             `json:"id"`
-	Username    string           `json:"username"`
-	Remark      string           `json:"remark"`
-	Role        model.Role       `json:"role"`
-	Enabled     bool             `json:"enabled"`
-	UUID        string           `json:"uuid"`
-	PlanID      uint             `json:"plan_id"`
-	TrafficUp   int64            `json:"traffic_up"`
-	TrafficDown int64            `json:"traffic_down"`
-	ExpireAt    *time.Time       `json:"expire_at"`
-	Status      model.UserStatus `json:"status"`
-	CreatedAt   time.Time        `json:"created_at"`
+	ID             uint             `json:"id"`
+	Username       string           `json:"username"`
+	Remark         string           `json:"remark"`
+	Role           model.Role       `json:"role"`
+	Enabled        bool             `json:"enabled"`
+	UUID           string           `json:"uuid"`
+	PlanID         uint             `json:"plan_id"`
+	TrafficUp      int64            `json:"traffic_up"`
+	TrafficDown    int64            `json:"traffic_down"`
+	TrafficResetAt *time.Time       `json:"traffic_reset_at"`
+	ExpireAt       *time.Time       `json:"expire_at"`
+	Status         model.UserStatus `json:"status"`
+	CreatedAt      time.Time        `json:"created_at"`
 }
 
 type userListView struct {
@@ -52,7 +53,7 @@ type userListView struct {
 func (u *UserController) view(r *service.UserRecord) userView {
 	return userView{
 		ID: r.ID, Username: r.Username, Remark: r.Remark, Role: r.Role, Enabled: r.Enabled, UUID: r.UUID, PlanID: r.PlanID,
-		TrafficUp: r.TrafficUp, TrafficDown: r.TrafficDown, ExpireAt: r.ExpireAt, Status: r.Status, CreatedAt: r.CreatedAt,
+		TrafficUp: r.TrafficUp, TrafficDown: r.TrafficDown, TrafficResetAt: r.TrafficResetAt, ExpireAt: r.ExpireAt, Status: r.Status, CreatedAt: r.CreatedAt,
 	}
 }
 

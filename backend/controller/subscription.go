@@ -1,0 +1,125 @@
+package controller
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"x-ui/backend/service"
+	"x-ui/backend/view"
+)
+
+type SubscriptionController struct {
+	subs *service.SubscriptionService
+}
+
+func NewSubscriptionController(subs *service.SubscriptionService) *SubscriptionController {
+	return &SubscriptionController{subs: subs}
+}
+
+type subscriptionView struct {
+	Token string `json:"token"`
+}
+
+func (s *SubscriptionController) Get(c *gin.Context) {
+	id, ok := parseID(c, service.ErrUserNotFound)
+	if !ok {
+		return
+	}
+	s.respond(c)(s.subs.Token(id))
+}
+
+func (s *SubscriptionController) Reset(c *gin.Context) {
+	id, ok := parseID(c, service.ErrUserNotFound)
+	if !ok {
+		return
+	}
+	s.respond(c)(s.subs.Reset(id))
+}
+
+func (s *SubscriptionController) respond(c *gin.Context) func(string, error) {
+	return func(token string, err error) {
+		if errors.Is(err, service.ErrUserNotFound) {
+			view.Fail(c, http.StatusNotFound, err.Error())
+			return
+		}
+		if err != nil {
+			_ = c.Error(err)
+			view.Fail(c, http.StatusInternalServerError, "服务器错误")
+			return
+		}
+		view.OK(c, subscriptionView{Token: token})
+	}
+}
+
+// Content 输出订阅内容，供客户端凭令牌读取
+func (s *SubscriptionController) Content(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	format, ok := s.format(c)
+	if !ok {
+		view.Fail(c, http.StatusBadRequest, "不支持的订阅格式")
+		return
+	}
+	body, user, err := s.subs.Content(c.Param("token"), format)
+	switch {
+	case errors.Is(err, service.ErrSubscriptionNotFound):
+		view.Fail(c, http.StatusNotFound, err.Error())
+		return
+	case errors.Is(err, service.ErrSubscriptionUnavailable):
+		view.Fail(c, http.StatusForbidden, err.Error())
+		return
+	case err != nil:
+		// 这个路由不记录访问日志，c.Error 的内容不会输出
+		log.Printf("生成订阅: %v", err)
+		view.Fail(c, http.StatusInternalServerError, "服务器错误")
+		return
+	}
+	usage := fmt.Sprintf("upload=%d; download=%d", user.TrafficUp, user.TrafficDown)
+	if user.Plan.TrafficLimit > 0 {
+		usage += fmt.Sprintf("; total=%d", user.Plan.TrafficLimit)
+	}
+	if user.ExpireAt != nil {
+		usage += fmt.Sprintf("; expire=%d", user.ExpireAt.Unix())
+	}
+	c.Header("Subscription-Userinfo", usage)
+	c.Header("Profile-Update-Interval", "12")
+	c.Header("Content-Disposition", `attachment; filename="x-ui"`)
+	c.Data(http.StatusOK, s.contentType(format), body)
+}
+
+// format 优先取 format 参数，没有时按 User-Agent 判断
+func (s *SubscriptionController) format(c *gin.Context) (service.SubscriptionFormat, bool) {
+	if v, ok := c.GetQuery("format"); ok {
+		f := service.SubscriptionFormat(v)
+		return f, f.Valid()
+	}
+	ua := strings.ToLower(c.Request.UserAgent())
+	switch {
+	case strings.Contains(ua, "stash"):
+		return service.FormatStash, true
+	// Hiddify 的 User-Agent 同时含 ClashMeta 和 sing-box，它的内核是 sing-box，所以先判断
+	case strings.Contains(ua, "sing-box"):
+		return service.FormatSingBox, true
+	case strings.Contains(ua, "clash"), strings.Contains(ua, "mihomo"):
+		return service.FormatClash, true
+	default:
+		return service.FormatLinks, true
+	}
+}
+
+func (s *SubscriptionController) contentType(f service.SubscriptionFormat) string {
+	switch f {
+	case service.FormatClash, service.FormatStash:
+		return "text/yaml; charset=utf-8"
+	case service.FormatSingBox:
+		return "application/json; charset=utf-8"
+	case service.FormatLinks:
+		return "text/plain; charset=utf-8"
+	default:
+		panic("未知的订阅格式: " + string(f))
+	}
+}

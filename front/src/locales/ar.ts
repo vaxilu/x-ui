@@ -34,6 +34,8 @@ export default {
     certificates: 'الشهادات',
     certificateList: 'قائمة الشهادات',
     dnsAccounts: 'حسابات DNS',
+    system: 'النظام',
+    settings: 'الإعدادات',
     menu: 'القائمة',
     close: 'إغلاق',
     logout: 'تسجيل الخروج',
@@ -45,6 +47,7 @@ export default {
     copied: 'تم النسخ',
     copyFailed: 'تعذّر النسخ',
     saved: 'تم الحفظ',
+    retry: 'إعادة المحاولة',
     moreActions: 'إجراءات أخرى',
     prevPage: 'الصفحة السابقة',
     nextPage: 'الصفحة التالية',
@@ -56,6 +59,10 @@ export default {
     empty: 'لا توجد باقات بعد',
     unlimited: 'غير محدود',
     moreGroups: 'مجموعات أخرى: {{n}}',
+    trafficReset: {
+      month_start: 'أول كل شهر',
+      user_day: 'يوم الانتهاء من كل شهر',
+    },
     summary: {
       traffic: 'البيانات: {{v}}',
       speed: 'السرعة: {{v}}',
@@ -79,6 +86,12 @@ export default {
       remark: 'ملاحظة',
       groups: 'مجموعات العُقد',
       traffic: 'حجم البيانات (GB)',
+      trafficReset: 'إعادة تعيين البيانات',
+      trafficResetOption: {
+        never: 'بدون إعادة تعيين',
+        month_start: 'أول كل شهر',
+        user_day: 'يوم الانتهاء من كل شهر (أو يوم الإنشاء عند عدم وجود تاريخ انتهاء)',
+      },
       speed: 'حد السرعة (Mbps)',
       devices: 'عدد الأجهزة',
       nameRequired: 'أدخل الاسم',
@@ -103,6 +116,7 @@ export default {
     search: 'ابحث باسم المستخدم أو الملاحظة',
     total: 'الإجمالي: {{n}}',
     daysLeft: 'الأيام المتبقية: {{n}}',
+    trafficResetAt: 'إعادة التعيين: {{date}}',
     unlimited: 'غير محدود',
     resetDone: 'تمت إعادة التعيين',
     status: {
@@ -130,9 +144,10 @@ export default {
     },
     action: {
       edit: 'تعديل',
+      subscription: 'الاشتراك',
       renew: 'تجديد',
       resetTraffic: 'إعادة تعيين البيانات',
-      resetUuid: 'إعادة تعيين بيانات الاعتماد',
+      resetUuid: 'إعادة تعيين UUID',
       delete: 'حذف',
     },
     form: {
@@ -162,14 +177,27 @@ export default {
       done: 'تم التجديد',
       unit: { day: 'أيام', month: 'أشهر', year: 'سنوات' },
     },
+    subscription: {
+      title: 'الاشتراك · {{name}}',
+      address: 'رابط الاشتراك',
+      resetAddress: 'إعادة تعيين رابط الاشتراك',
+      resetConfirm: 'سيتوقف الرابط القديم وجميع العُقد المستوردة عن العمل، وسيحتاج المستخدم إلى استيراد الاشتراك من جديد.',
+      reset: 'إعادة تعيين',
+      unavailable: {
+        disabled: 'المستخدم معطّل، والاشتراك غير متاح حاليًا.',
+        no_plan: 'ليس لدى المستخدم باقة، والاشتراك غير متاح حاليًا.',
+        expired: 'انتهت صلاحية المستخدم، والاشتراك غير متاح حاليًا.',
+        exhausted: 'نفدت بيانات المستخدم، والاشتراك غير متاح حاليًا.',
+      },
+    },
     resetTraffic: {
       title: 'إعادة تعيين البيانات',
       content: 'هل تريد تصفير البيانات المستهلكة لـ «{{name}}»؟',
       confirm: 'إعادة تعيين',
     },
     resetUuid: {
-      title: 'إعادة تعيين بيانات الاعتماد',
-      content: 'هل تريد إعادة تعيين بيانات اعتماد «{{name}}»؟ ستتوقف بيانات الاعتماد القديمة عن العمل ويجب استيراد الإعدادات من جديد.',
+      title: 'إعادة تعيين UUID',
+      content: 'هل تريد إعادة تعيين UUID للمستخدم «{{name}}»؟ سيحتاج المستخدم إلى تحديث الاشتراك.',
       confirm: 'إعادة تعيين',
     },
     delete: {
@@ -436,6 +464,14 @@ export default {
       invalid: 'البيانات المُدخلة غير صالحة',
       notFound: 'حساب DNS غير موجود',
       inUse: 'حساب DNS مستخدم في شهادة ولا يمكن حذفه',
+    },
+  },
+  setting: {
+    timezone: 'المنطقة الزمنية',
+    timezoneHint: 'تُستخدم لتحديد تواريخ إعادة تعيين البيانات',
+    timezoneEmpty: 'لا توجد مناطق زمنية مطابقة',
+    error: {
+      invalid: 'هذه المنطقة الزمنية غير مدعومة',
     },
   },
 } satisfies Messages

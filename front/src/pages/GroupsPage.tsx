@@ -174,7 +174,7 @@ export default function GroupsPage() {
             </TableBody>
           </Table>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
             {groups.map((group) => (
               <Card key={group.id} className="py-4">
                 <CardContent className="flex flex-col gap-1 px-4">

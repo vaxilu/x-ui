@@ -16,10 +16,15 @@ type Node struct {
 	UpdatedAt time.Time
 }
 
-// NewToken 生成 32 字节随机数的 hex 作为新令牌，写入 Token 并返回
+// NewToken 生成新令牌，写入 Token 并返回
 func (n *Node) NewToken() string {
+	n.Token = randomToken()
+	return n.Token
+}
+
+// randomToken 返回 32 字节随机数的 hex
+func randomToken() string {
 	b := make([]byte, 32)
 	_, _ = rand.Read(b) // crypto/rand.Read 不会返回错误
-	n.Token = hex.EncodeToString(b)
-	return n.Token
+	return hex.EncodeToString(b)
 }

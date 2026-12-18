@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { ApiError } from '@/api/client'
 import type { GroupItem } from '@/api/group'
-import { PlanApi, type PlanItem } from '@/api/plan'
+import { PlanApi, TRAFFIC_RESETS, type PlanItem, type TrafficReset } from '@/api/plan'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 
 const GB = 2 ** 30
@@ -54,6 +55,7 @@ export function PlanFormModal({
   const [trafficGb, setTrafficGb] = useState(
     plan?.traffic_limit ? String(Math.round((plan.traffic_limit / GB) * 100) / 100) : '',
   )
+  const [trafficReset, setTrafficReset] = useState<TrafficReset>(plan?.traffic_reset ?? 'never')
   const [speed, setSpeed] = useState(plan?.speed_limit ? String(plan.speed_limit) : '')
   const [devices, setDevices] = useState(plan?.device_limit ? String(plan.device_limit) : '')
   const [nameError, setNameError] = useState<string>()
@@ -82,6 +84,7 @@ export function PlanFormModal({
       remark: remark.trim(),
       group_ids: groupIds,
       traffic_limit: Math.round(Number(clampNumber(trafficGb, 1000000, 2)) * GB),
+      traffic_reset: trafficReset,
       speed_limit: Number(clampNumber(speed, 100000, 0)),
       device_limit: Number(clampNumber(devices, 1000, 0)),
     }
@@ -185,6 +188,23 @@ export function PlanFormModal({
                 onChange={(e) => setTrafficGb(e.target.value)}
                 onBlur={(e) => setTrafficGb(clampNumber(e.target.value, 1000000, 2))}
               />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="plan-traffic-reset">{t('plan.form.trafficReset')}</FieldLabel>
+              <Select value={trafficReset} onValueChange={(v) => setTrafficReset(v as TrafficReset)}>
+                <SelectTrigger id="plan-traffic-reset" className="w-full">
+                  <SelectValue>
+                    <span className="truncate">{t(`plan.form.trafficResetOption.${trafficReset}`)}</span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
+                  {TRAFFIC_RESETS.map((r) => (
+                    <SelectItem key={r} value={r} className="max-md:min-h-11">
+                      {t(`plan.form.trafficResetOption.${r}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor="plan-speed">{t('plan.form.speed')}</FieldLabel>

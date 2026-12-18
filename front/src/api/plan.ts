@@ -1,11 +1,17 @@
 import { api, ApiError } from './client'
 
+export type TrafficReset = 'never' | 'month_start' | 'user_day'
+
+export const TRAFFIC_RESETS: TrafficReset[] = ['never', 'month_start', 'user_day']
+
 export interface PlanInput {
   name: string
   remark: string
   group_ids: number[]
   // 每个用户的总流量，字节，0 不限
   traffic_limit: number
+  // 已用流量自动清零的方式
+  traffic_reset: TrafficReset
   // Mbps，0 不限
   speed_limit: number
   // 同时在线的设备数，0 不限

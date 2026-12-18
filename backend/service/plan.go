@@ -1,9 +1,11 @@
 package service
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
@@ -14,7 +16,7 @@ import (
 var (
 	ErrPlanNotFound     = errors.New("套餐不存在")
 	ErrPlanNameExists   = errors.New("名称已存在")
-	ErrPlanInvalid      = errors.New("名称不能为空，名称和备注最长 255 个字符，流量不能为负数，限速最大 100000 Mbps，设备数最大 1000")
+	ErrPlanInvalid      = errors.New("名称不能为空，名称和备注最长 255 个字符，流量不能为负数，流量重置方式应为 never、month_start 或 user_day，限速最大 100000 Mbps，设备数最大 1000")
 	ErrPlanGroupMissing = errors.New("分组不存在")
 	ErrPlanInUse        = errors.New("套餐正在被用户使用")
 )
@@ -31,16 +33,19 @@ type PlanInput struct {
 	// 修改时整体替换
 	GroupIDs     []uint `json:"group_ids"`
 	TrafficLimit int64  `json:"traffic_limit"`
-	SpeedLimit   uint   `json:"speed_limit"`
-	DeviceLimit  uint   `json:"device_limit"`
+	// 为空时按 never
+	TrafficReset model.TrafficReset `json:"traffic_reset"`
+	SpeedLimit   uint               `json:"speed_limit"`
+	DeviceLimit  uint               `json:"device_limit"`
 }
 
 func (in PlanInput) normalize() (PlanInput, error) {
 	out := in
 	out.Name, out.Remark = strings.TrimSpace(in.Name), strings.TrimSpace(in.Remark)
 	out.GroupIDs = slices.Compact(slices.Sorted(slices.Values(in.GroupIDs)))
+	out.TrafficReset = cmp.Or(in.TrafficReset, model.ResetNever)
 	if out.Name == "" || utf8.RuneCountInString(out.Name) > nodeFieldMaxLen || utf8.RuneCountInString(out.Remark) > nodeFieldMaxLen ||
-		out.TrafficLimit < 0 || out.SpeedLimit > planSpeedLimitMax || out.DeviceLimit > planDeviceLimitMax {
+		out.TrafficLimit < 0 || !out.TrafficReset.Valid() || out.SpeedLimit > planSpeedLimitMax || out.DeviceLimit > planDeviceLimitMax {
 		return out, ErrPlanInvalid
 	}
 	return out, nil
@@ -54,11 +59,12 @@ type PlanRecord struct {
 }
 
 type PlanService struct {
-	db *gorm.DB
+	db  *gorm.DB
+	now func() time.Time
 }
 
-func NewPlanService(db *gorm.DB) *PlanService {
-	return &PlanService{db: db}
+func NewPlanService(db *gorm.DB, now func() time.Time) *PlanService {
+	return &PlanService{db: db, now: now}
 }
 
 func (s *PlanService) List() ([]PlanRecord, error) {
@@ -127,9 +133,19 @@ func (s *PlanService) Update(id uint, in PlanInput) (*PlanRecord, error) {
 		if err := s.checkNameFree(tx, in.Name, id); err != nil {
 			return err
 		}
+		reset := record.TrafficReset
 		in.apply(&record.Plan)
 		if err := tx.Save(&record.Plan).Error; err != nil {
 			return err
+		}
+		if record.TrafficReset != reset {
+			schedule, err := newTrafficSchedule(tx, s.now())
+			if err != nil {
+				return err
+			}
+			if err := schedule.replan(tx, &record.Plan); err != nil {
+				return err
+			}
 		}
 		if err := s.setGroups(tx, id, in.GroupIDs); err != nil {
 			return err
@@ -168,7 +184,7 @@ func (s *PlanService) Delete(id uint) error {
 
 func (in PlanInput) apply(p *model.Plan) {
 	p.Name, p.Remark = in.Name, in.Remark
-	p.TrafficLimit, p.SpeedLimit, p.DeviceLimit = in.TrafficLimit, in.SpeedLimit, in.DeviceLimit
+	p.TrafficLimit, p.TrafficReset, p.SpeedLimit, p.DeviceLimit = in.TrafficLimit, in.TrafficReset, in.SpeedLimit, in.DeviceLimit
 }
 
 // setGroups 把套餐的分组整体替换为 groupIDs（已去重），其中有不存在的分组时返回 ErrPlanGroupMissing

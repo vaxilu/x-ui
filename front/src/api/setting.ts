@@ -1,0 +1,33 @@
+import { api, ApiError } from './client'
+
+export interface Settings {
+  // IANA 时区名
+  timezone: string
+}
+
+export class SettingApi {
+  static get(): Promise<Settings> {
+    return api.get<Settings>('/settings')
+  }
+
+  static update(settings: Settings): Promise<Settings> {
+    return api.put<Settings>('/settings', settings)
+  }
+
+  // 设置接口错误对应的文案 key；401 已由 ApiClient 跳转登录页，返回 null 表示不提示
+  static errorKey(err: unknown): string | null {
+    if (!(err instanceof ApiError)) {
+      return 'error.server'
+    }
+    switch (err.status) {
+      case 0:
+        return 'error.network'
+      case 400:
+        return 'setting.error.invalid'
+      case 401:
+        return null
+      default:
+        return 'error.server'
+    }
+  }
+}

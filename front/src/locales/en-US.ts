@@ -34,6 +34,8 @@ export default {
     certificates: 'Certificates',
     certificateList: 'Certificate list',
     dnsAccounts: 'DNS accounts',
+    system: 'System',
+    settings: 'Settings',
     menu: 'Menu',
     close: 'Close',
     logout: 'Log out',
@@ -45,6 +47,7 @@ export default {
     copied: 'Copied',
     copyFailed: 'Copy failed',
     saved: 'Saved',
+    retry: 'Retry',
     moreActions: 'More actions',
     prevPage: 'Previous page',
     nextPage: 'Next page',
@@ -57,6 +60,10 @@ export default {
     unlimited: 'Unlimited',
     moreGroups_one: '{{n}} more group',
     moreGroups: '{{n}} more groups',
+    trafficReset: {
+      month_start: 'Resets on the 1st',
+      user_day: 'Resets on expiry day',
+    },
     summary: {
       traffic: 'Traffic {{v}}',
       speed: 'Speed {{v}}',
@@ -80,6 +87,12 @@ export default {
       remark: 'Note',
       groups: 'Node groups',
       traffic: 'Traffic (GB)',
+      trafficReset: 'Traffic reset',
+      trafficResetOption: {
+        never: 'Never',
+        month_start: '1st of each month',
+        user_day: 'Expiry day of each month (creation day if no expiry)',
+      },
       speed: 'Speed limit (Mbps)',
       devices: 'Devices',
       nameRequired: 'Enter a name',
@@ -106,6 +119,7 @@ export default {
     total: '{{n}} users',
     daysLeft_one: '{{n}} day left',
     daysLeft: '{{n}} days left',
+    trafficResetAt: 'Resets {{date}}',
     unlimited: 'Unlimited',
     resetDone: 'Reset complete',
     status: {
@@ -133,9 +147,10 @@ export default {
     },
     action: {
       edit: 'Edit',
+      subscription: 'Subscription',
       renew: 'Renew',
       resetTraffic: 'Reset traffic',
-      resetUuid: 'Reset credential',
+      resetUuid: 'Reset UUID',
       delete: 'Delete',
     },
     form: {
@@ -165,14 +180,27 @@ export default {
       done: 'Renewed',
       unit: { day: 'Days', month: 'Months', year: 'Years' },
     },
+    subscription: {
+      title: 'Subscription · {{name}}',
+      address: 'Subscription URL',
+      resetAddress: 'Reset subscription URL',
+      resetConfirm: 'The old URL and all imported nodes will stop working. The user will need to import the subscription again.',
+      reset: 'Reset',
+      unavailable: {
+        disabled: 'This user is disabled. The subscription is currently unavailable.',
+        no_plan: 'This user has no plan. The subscription is currently unavailable.',
+        expired: 'This user has expired. The subscription is currently unavailable.',
+        exhausted: 'This user is out of traffic. The subscription is currently unavailable.',
+      },
+    },
     resetTraffic: {
       title: 'Reset traffic',
       content: 'Reset the used traffic of “{{name}}” to zero?',
       confirm: 'Reset',
     },
     resetUuid: {
-      title: 'Reset credential',
-      content: 'Reset the credential of “{{name}}”? The old credential will stop working and the configuration must be imported again.',
+      title: 'Reset UUID',
+      content: 'Reset the UUID of “{{name}}”? The user will need to update the subscription.',
       confirm: 'Reset',
     },
     delete: {
@@ -444,6 +472,14 @@ export default {
       invalid: 'Invalid input',
       notFound: 'DNS account not found',
       inUse: 'This DNS account is used by a certificate and cannot be deleted',
+    },
+  },
+  setting: {
+    timezone: 'Time zone',
+    timezoneHint: 'Used to determine traffic reset dates',
+    timezoneEmpty: 'No matching time zones',
+    error: {
+      invalid: 'This time zone is not supported',
     },
   },
 } satisfies Messages

@@ -5,6 +5,8 @@ import (
 	"flag"
 	"log"
 	"time"
+	// 服务器上可能没有安装时区数据
+	_ "time/tzdata"
 
 	"github.com/gin-gonic/gin"
 
@@ -46,13 +48,15 @@ func main() {
 		log.Printf("已创建初始账号 admin，密码: %s（只显示这一次）", password)
 	}
 
-	secret, err := service.NewSettingService(db).JWTSecret()
+	settings := service.NewSettingService(db, utcNow)
+	secret, err := settings.JWTSecret()
 	if err != nil {
 		log.Fatalf("读取 JWT 密钥: %v", err)
 	}
 
 	worker := service.NewCertWorker(db, service.NewACMEIssuer(db, cfg.ACME.Directory), utcNow)
 	go worker.Run(context.Background())
+	go service.NewTrafficResetWorker(db, utcNow).Run(context.Background())
 
 	coreStatus := service.NewCoreStatusStore()
 	r, err := router.New(router.Deps{
@@ -61,13 +65,15 @@ func main() {
 		Limiter:    service.NewLoginLimiter(5, 15*time.Minute, 15*time.Minute),
 		Nodes:      service.NewNodeService(db),
 		Groups:     service.NewNodeGroupService(db),
-		Plans:      service.NewPlanService(db),
+		Plans:      service.NewPlanService(db, utcNow),
 		Inbounds:   service.NewInboundService(db),
 		DNS:        service.NewDNSAccountService(db),
 		Certs:      service.NewCertificateService(db, worker, utcNow),
 		NodeStatus: service.NewNodeStatusStore(),
 		CoreSync:   service.NewCoreSyncService(db, users, coreStatus),
 		CoreStatus: coreStatus,
+		Subs:       service.NewSubscriptionService(db, users),
+		Settings:   settings,
 	})
 	if err != nil {
 		log.Fatal(err)

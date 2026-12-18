@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { ApiError } from '@/api/client'
 import { GroupApi, type GroupItem } from '@/api/group'
-import { PlanApi, type PlanItem } from '@/api/plan'
+import { PlanApi, type PlanItem, type TrafficReset } from '@/api/plan'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PlanFormModal } from '@/components/plan/PlanFormModal'
 import { RowActions, type RowAction } from '@/components/RowActions'
@@ -23,6 +23,8 @@ interface PlanRow {
   // 按 group_ids 查到的分组名，分组列表里没有的 id 不显示
   groups: string[]
   traffic: string
+  // 流量重置方式，不重置时为空串
+  trafficReset: string
   speed: string
   devices: string
   users: string
@@ -91,6 +93,23 @@ export default function PlansPage() {
     void loadGroups()
   }, [load, loadGroups])
 
+  const trafficResetText = useCallback(
+    (reset: TrafficReset): string => {
+      switch (reset) {
+        case 'never':
+          return ''
+        case 'month_start':
+        case 'user_day':
+          return t(`plan.trafficReset.${reset}`)
+        default: {
+          const unknown: never = reset
+          throw new Error(`unknown traffic reset: ${String(unknown)}`)
+        }
+      }
+    },
+    [t],
+  )
+
   const rows = useMemo<PlanRow[]>(() => {
     const groupMap = new Map(groups.map((g) => [g.id, g.name]))
     const unlimited = t('plan.unlimited')
@@ -98,11 +117,12 @@ export default function PlansPage() {
       plan,
       groups: plan.group_ids.flatMap((id) => groupMap.get(id) ?? []),
       traffic: plan.traffic_limit ? formatter.bytes(plan.traffic_limit) : unlimited,
+      trafficReset: trafficResetText(plan.traffic_reset),
       speed: plan.speed_limit ? formatter.mbps(plan.speed_limit) : unlimited,
       devices: plan.device_limit ? formatter.number(plan.device_limit) : unlimited,
       users: formatter.number(plan.user_count),
     }))
-  }, [plans, groups, formatter, t])
+  }, [plans, groups, formatter, t, trafficResetText])
 
   const actions: RowAction<PlanAction>[] = [
     { key: 'edit', label: t('plan.action.edit') },
@@ -189,9 +209,9 @@ export default function PlansPage() {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[22%]">{t('plan.column.name')}</TableHead>
-                <TableHead className="w-[22%]">{t('plan.column.groups')}</TableHead>
-                <TableHead className="w-[12%]">{t('plan.column.traffic')}</TableHead>
+                <TableHead className="w-[20%]">{t('plan.column.name')}</TableHead>
+                <TableHead className="w-[20%]">{t('plan.column.groups')}</TableHead>
+                <TableHead className="w-[16%]">{t('plan.column.traffic')}</TableHead>
                 <TableHead className="w-[12%]">{t('plan.column.speed')}</TableHead>
                 <TableHead className="w-[10%]">{t('plan.column.devices')}</TableHead>
                 <TableHead className="w-[10%]">{t('plan.column.users')}</TableHead>
@@ -216,7 +236,10 @@ export default function PlansPage() {
                   <TableCell>
                     <TagList tags={row.groups} moreLabel={moreLabel(row)} dir="auto" />
                   </TableCell>
-                  <TableCell>{row.traffic}</TableCell>
+                  <TableCell className="whitespace-normal">
+                    <div>{row.traffic}</div>
+                    {row.trafficReset && <div className="text-xs text-muted-foreground">{row.trafficReset}</div>}
+                  </TableCell>
                   <TableCell>{row.speed}</TableCell>
                   <TableCell>{row.devices}</TableCell>
                   <TableCell>{row.users}</TableCell>
@@ -230,7 +253,7 @@ export default function PlansPage() {
             </TableBody>
           </Table>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
             {rows.map((row) => (
               <Card key={row.plan.id} className="py-4">
                 <CardContent className="flex flex-col gap-3 px-4">
@@ -250,6 +273,7 @@ export default function PlansPage() {
                     <div>
                       <dt className="text-muted-foreground">{t('plan.column.traffic')}</dt>
                       <dd>{row.traffic}</dd>
+                      {row.trafficReset && <dd className="text-xs text-muted-foreground">{row.trafficReset}</dd>}
                     </div>
                     <div>
                       <dt className="text-muted-foreground">{t('plan.column.speed')}</dt>

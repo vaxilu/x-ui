@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"x-ui/backend/model"
 	"x-ui/backend/service"
 	"x-ui/backend/view"
 )
@@ -19,14 +20,15 @@ func NewPlanController(plans *service.PlanService) *PlanController {
 }
 
 type planView struct {
-	ID           uint   `json:"id"`
-	Name         string `json:"name"`
-	Remark       string `json:"remark"`
-	GroupIDs     []uint `json:"group_ids"`
-	TrafficLimit int64  `json:"traffic_limit"`
-	SpeedLimit   uint   `json:"speed_limit"`
-	DeviceLimit  uint   `json:"device_limit"`
-	UserCount    int64  `json:"user_count"`
+	ID           uint               `json:"id"`
+	Name         string             `json:"name"`
+	Remark       string             `json:"remark"`
+	GroupIDs     []uint             `json:"group_ids"`
+	TrafficLimit int64              `json:"traffic_limit"`
+	TrafficReset model.TrafficReset `json:"traffic_reset"`
+	SpeedLimit   uint               `json:"speed_limit"`
+	DeviceLimit  uint               `json:"device_limit"`
+	UserCount    int64              `json:"user_count"`
 }
 
 func (p *PlanController) view(r *service.PlanRecord) planView {
@@ -36,7 +38,7 @@ func (p *PlanController) view(r *service.PlanRecord) planView {
 	}
 	return planView{
 		ID: r.ID, Name: r.Name, Remark: r.Remark, GroupIDs: groups,
-		TrafficLimit: r.TrafficLimit, SpeedLimit: r.SpeedLimit, DeviceLimit: r.DeviceLimit, UserCount: r.UserCount,
+		TrafficLimit: r.TrafficLimit, TrafficReset: r.TrafficReset, SpeedLimit: r.SpeedLimit, DeviceLimit: r.DeviceLimit, UserCount: r.UserCount,
 	}
 }
 

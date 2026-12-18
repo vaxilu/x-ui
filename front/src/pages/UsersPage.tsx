@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { RowActions, type RowAction } from '@/components/RowActions'
 import { UsageBar } from '@/components/node/UsageBar'
 import { RenewModal } from '@/components/user/RenewModal'
+import { SubscriptionModal } from '@/components/user/SubscriptionModal'
 import { UserFormModal } from '@/components/user/UserFormModal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -94,12 +95,14 @@ interface UserRow {
   planName: string
   // ratio 为 null 时套餐不限流量或没有套餐，不显示进度条
   traffic: { text: string; ratio: number | null }
+  // 下次自动清零的日期，不自动清零时为空串
+  trafficReset: string
   expiry: { date: string; daysLeft: string } | null
   // 当前登录的管理员自己
   self: boolean
 }
 
-type UserAction = 'edit' | 'renew' | 'resetTraffic' | 'resetUuid' | 'delete'
+type UserAction = 'edit' | 'subscription' | 'renew' | 'resetTraffic' | 'resetUuid' | 'delete'
 type ConfirmKind = 'resetTraffic' | 'resetUuid' | 'delete'
 
 function statusVariant(status: UserStatus): 'success' | 'warning' | 'secondary' {
@@ -392,6 +395,11 @@ export default function UsersPage() {
     user: null,
     key: 0,
   })
+  const [subscription, setSubscription] = useState<{ open: boolean; user: UserItem | null; key: number }>({
+    open: false,
+    user: null,
+    key: 0,
+  })
   const [confirm, setConfirm] = useState<{ open: boolean; kind: ConfirmKind; user: UserItem | null }>({
     open: false,
     kind: 'delete',
@@ -453,6 +461,9 @@ export default function UsersPage() {
       case 'edit':
         openForm(user)
         break
+      case 'subscription':
+        setSubscription((s) => ({ open: true, user, key: s.key + 1 }))
+        break
       case 'renew':
         setRenew((r) => ({ open: true, user, key: r.key + 1 }))
         break
@@ -483,11 +494,13 @@ export default function UsersPage() {
       const days = Math.ceil((Date.parse(user.expire_at) - now) / DAY)
       expiry = { date: f.date(user.expire_at), daysLeft: days > 0 ? t('user.daysLeft', { n: f.number(days), count: days }) : '' }
     }
-    return { user, planName: plan?.name ?? '', traffic, expiry, self: user.id === authId }
+    const trafficReset = user.traffic_reset_at ? t('user.trafficResetAt', { date: f.monthDay(user.traffic_reset_at) }) : ''
+    return { user, planName: plan?.name ?? '', traffic, trafficReset, expiry, self: user.id === authId }
   })
 
   const allActions: RowAction<UserAction>[] = [
     { key: 'edit', label: t('user.action.edit') },
+    { key: 'subscription', label: t('user.action.subscription') },
     { key: 'renew', label: t('user.action.renew') },
     { key: 'resetTraffic', label: t('user.action.resetTraffic') },
     { key: 'resetUuid', label: t('user.action.resetUuid') },
@@ -502,8 +515,12 @@ export default function UsersPage() {
     <Badge variant={statusVariant(status)}>{t(`user.status.${status}`)}</Badge>
   )
   const adminBadge = <Badge variant="soft">{t('user.admin')}</Badge>
-  const trafficCell = ({ traffic }: UserRow) =>
-    traffic.ratio === null ? <div>{traffic.text}</div> : <UsageBar text={traffic.text} ratio={traffic.ratio} />
+  const trafficCell = ({ traffic, trafficReset }: UserRow) => (
+    <div>
+      {traffic.ratio === null ? <div>{traffic.text}</div> : <UsageBar text={traffic.text} ratio={traffic.ratio} />}
+      {trafficReset && <div className="mt-1 text-xs text-muted-foreground">{trafficReset}</div>}
+    </div>
+  )
   const expiryCell = ({ expiry }: UserRow) =>
     expiry ? (
       <div>
@@ -659,7 +676,7 @@ export default function UsersPage() {
           {rows.length === 0 ? (
             empty
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
               {rows.map((row) => (
                 <Card key={row.user.id} className="py-4">
                   <CardContent className="flex flex-col gap-3 px-4">
@@ -733,6 +750,13 @@ export default function UsersPage() {
         onOpenChange={(open) => setRenew((r) => ({ ...r, open }))}
         user={renew.user}
         onSaved={onRenewed}
+      />
+      <SubscriptionModal
+        key={`subscription-${subscription.key}`}
+        open={subscription.open}
+        onOpenChange={(open) => setSubscription((s) => ({ ...s, open }))}
+        user={subscription.user}
+        onReset={() => void load()}
       />
       <ConfirmDialog
         open={confirm.open}

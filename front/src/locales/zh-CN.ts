@@ -32,6 +32,8 @@ export default {
     certificates: '证书',
     certificateList: '证书列表',
     dnsAccounts: 'DNS 账号',
+    system: '系统',
+    settings: '设置',
     menu: '菜单',
     close: '关闭',
     logout: '退出登录',
@@ -43,6 +45,7 @@ export default {
     copied: '已复制',
     copyFailed: '复制失败',
     saved: '已保存',
+    retry: '重试',
     moreActions: '更多操作',
     prevPage: '上一页',
     nextPage: '下一页',
@@ -54,6 +57,10 @@ export default {
     empty: '暂无套餐',
     unlimited: '不限',
     moreGroups: '还有 {{n}} 个分组',
+    trafficReset: {
+      month_start: '每月 1 日',
+      user_day: '每月到期日',
+    },
     summary: {
       traffic: '流量 {{v}}',
       speed: '限速 {{v}}',
@@ -77,6 +84,12 @@ export default {
       remark: '备注',
       groups: '节点分组',
       traffic: '总流量（GB）',
+      trafficReset: '流量重置',
+      trafficResetOption: {
+        never: '不重置',
+        month_start: '每月 1 日',
+        user_day: '每月到期日（无到期时间按创建日）',
+      },
       speed: '限速（Mbps）',
       devices: '设备数',
       nameRequired: '请输入名称',
@@ -101,6 +114,7 @@ export default {
     search: '搜索用户名或备注',
     total: '共 {{n}} 个',
     daysLeft: '剩余 {{n}} 天',
+    trafficResetAt: '{{date}}重置',
     unlimited: '不限',
     resetDone: '已重置',
     status: {
@@ -128,9 +142,10 @@ export default {
     },
     action: {
       edit: '编辑',
+      subscription: '订阅',
       renew: '续期',
       resetTraffic: '重置流量',
-      resetUuid: '重置凭据',
+      resetUuid: '重置 UUID',
       delete: '删除',
     },
     form: {
@@ -160,14 +175,27 @@ export default {
       done: '已续期',
       unit: { day: '天', month: '个月', year: '年' },
     },
+    subscription: {
+      title: '订阅 · {{name}}',
+      address: '订阅地址',
+      resetAddress: '重置订阅地址',
+      resetConfirm: '重置后旧地址和已导入的节点都会失效，用户需要重新导入',
+      reset: '重置',
+      unavailable: {
+        disabled: '用户已禁用，订阅暂时不可用',
+        no_plan: '用户没有套餐，订阅暂时不可用',
+        expired: '用户已到期，订阅暂时不可用',
+        exhausted: '用户流量已用完，订阅暂时不可用',
+      },
+    },
     resetTraffic: {
       title: '重置流量',
       content: '确定将「{{name}}」的已用流量清零？',
       confirm: '重置',
     },
     resetUuid: {
-      title: '重置凭据',
-      content: '确定重置「{{name}}」的凭据？旧凭据将失效，需要重新导入配置。',
+      title: '重置 UUID',
+      content: '确定重置「{{name}}」的 UUID？重置后用户需要更新订阅。',
       confirm: '重置',
     },
     delete: {
@@ -434,6 +462,14 @@ export default {
       invalid: '输入内容有误',
       notFound: 'DNS 账号不存在',
       inUse: 'DNS 账号正在被证书使用，无法删除',
+    },
+  },
+  setting: {
+    timezone: '时区',
+    timezoneHint: '用于计算流量重置的日期',
+    timezoneEmpty: '没有匹配的时区',
+    error: {
+      invalid: '不支持该时区',
     },
   },
 }

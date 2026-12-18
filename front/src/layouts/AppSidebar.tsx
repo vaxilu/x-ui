@@ -1,4 +1,4 @@
-import { ChevronDown, Folder, Globe, Server, ShieldCheck, Tag, Users, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Folder, Globe, Server, Settings, ShieldCheck, Tag, Users, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
 
@@ -37,6 +37,10 @@ const SECTIONS: { label: string; items: { path: string; label: string; icon: Luc
       { path: '/certificates', label: 'nav.certificateList', icon: ShieldCheck },
       { path: '/dns-accounts', label: 'nav.dnsAccounts', icon: Globe },
     ],
+  },
+  {
+    label: 'nav.system',
+    items: [{ path: '/settings', label: 'nav.settings', icon: Settings }],
   },
 ]
 

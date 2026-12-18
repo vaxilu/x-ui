@@ -54,6 +54,7 @@ export const router = createBrowserRouter([
         handle: { title: 'nav.dnsAccounts' },
         lazy: page(() => import('@/pages/DnsAccountsPage')),
       },
+      { path: 'settings', handle: { title: 'nav.settings' }, lazy: page(() => import('@/pages/SettingsPage')) },
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },

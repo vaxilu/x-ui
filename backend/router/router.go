@@ -2,6 +2,7 @@ package router
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -24,11 +25,18 @@ type Deps struct {
 	NodeStatus *service.NodeStatusStore
 	CoreSync   *service.CoreSyncService
 	CoreStatus *service.CoreStatusStore
+	Subs       *service.SubscriptionService
+	Settings   *service.SettingService
 }
+
+// subPath 后面是订阅令牌
+const subPath = "/api/sub/"
 
 func New(d Deps) (*gin.Engine, error) {
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
+	// 订阅令牌在路径里，等同于凭据，不能写进访问日志
+	skipLog := func(c *gin.Context) bool { return strings.HasPrefix(c.Request.URL.Path, subPath) }
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{Skip: skipLog}), gin.Recovery())
 	// 不信任任何代理头，否则 X-Forwarded-For 可被伪造来绕过登录失败限制
 	if err := r.SetTrustedProxies(nil); err != nil {
 		return nil, err
@@ -43,6 +51,10 @@ func New(d Deps) (*gin.Engine, error) {
 
 	authed := admin.Group("", requireLogin)
 	authed.GET("/me", auth.Me)
+
+	settings := controller.NewSettingController(d.Settings)
+	authed.GET("/settings", settings.Get)
+	authed.PUT("/settings", settings.Update)
 
 	nodes := controller.NewNodeController(d.Nodes, d.NodeStatus, d.CoreStatus)
 	authed.GET("/nodes", nodes.List)
@@ -63,6 +75,11 @@ func New(d Deps) (*gin.Engine, error) {
 	authed.POST("/plans", plans.Create)
 	authed.PUT("/plans/:id", plans.Update)
 	authed.DELETE("/plans/:id", plans.Delete)
+
+	subs := controller.NewSubscriptionController(d.Subs)
+	r.GET(subPath+":token", subs.Content)
+	authed.GET("/users/:id/subscription", subs.Get)
+	authed.POST("/users/:id/subscription/reset", subs.Reset)
 
 	users := controller.NewUserController(d.Users)
 	authed.GET("/users", users.List)

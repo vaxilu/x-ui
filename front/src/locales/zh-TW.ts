@@ -34,6 +34,8 @@ export default {
     certificates: '憑證',
     certificateList: '憑證列表',
     dnsAccounts: 'DNS 帳號',
+    system: '系統',
+    settings: '設定',
     menu: '選單',
     close: '關閉',
     logout: '登出',
@@ -45,6 +47,7 @@ export default {
     copied: '已複製',
     copyFailed: '複製失敗',
     saved: '已儲存',
+    retry: '重試',
     moreActions: '更多操作',
     prevPage: '上一頁',
     nextPage: '下一頁',
@@ -56,6 +59,10 @@ export default {
     empty: '尚無方案',
     unlimited: '不限',
     moreGroups: '還有 {{n}} 個分組',
+    trafficReset: {
+      month_start: '每月 1 日',
+      user_day: '每月到期日',
+    },
     summary: {
       traffic: '流量 {{v}}',
       speed: '限速 {{v}}',
@@ -79,6 +86,12 @@ export default {
       remark: '備註',
       groups: '節點分組',
       traffic: '總流量（GB）',
+      trafficReset: '流量重設',
+      trafficResetOption: {
+        never: '不重設',
+        month_start: '每月 1 日',
+        user_day: '每月到期日（無到期時間依建立日）',
+      },
       speed: '限速（Mbps）',
       devices: '裝置數',
       nameRequired: '請輸入名稱',
@@ -103,6 +116,7 @@ export default {
     search: '搜尋使用者名稱或備註',
     total: '共 {{n}} 個',
     daysLeft: '剩餘 {{n}} 天',
+    trafficResetAt: '{{date}}重設',
     unlimited: '不限',
     resetDone: '已重設',
     status: {
@@ -130,9 +144,10 @@ export default {
     },
     action: {
       edit: '編輯',
+      subscription: '訂閱',
       renew: '續期',
       resetTraffic: '重設流量',
-      resetUuid: '重設憑據',
+      resetUuid: '重設 UUID',
       delete: '刪除',
     },
     form: {
@@ -162,14 +177,27 @@ export default {
       done: '已續期',
       unit: { day: '天', month: '個月', year: '年' },
     },
+    subscription: {
+      title: '訂閱 · {{name}}',
+      address: '訂閱位址',
+      resetAddress: '重設訂閱位址',
+      resetConfirm: '重設後舊位址和已匯入的節點都會失效，使用者需要重新匯入',
+      reset: '重設',
+      unavailable: {
+        disabled: '使用者已停用，訂閱暫時無法使用',
+        no_plan: '使用者沒有方案，訂閱暫時無法使用',
+        expired: '使用者已到期，訂閱暫時無法使用',
+        exhausted: '使用者流量已用盡，訂閱暫時無法使用',
+      },
+    },
     resetTraffic: {
       title: '重設流量',
       content: '確定將「{{name}}」的已用流量歸零？',
       confirm: '重設',
     },
     resetUuid: {
-      title: '重設憑據',
-      content: '確定重設「{{name}}」的憑據？舊憑據將失效，需要重新匯入設定。',
+      title: '重設 UUID',
+      content: '確定重設「{{name}}」的 UUID？重設後使用者需要更新訂閱。',
       confirm: '重設',
     },
     delete: {
@@ -436,6 +464,14 @@ export default {
       invalid: '輸入內容有誤',
       notFound: 'DNS 帳號不存在',
       inUse: 'DNS 帳號正在被憑證使用，無法刪除',
+    },
+  },
+  setting: {
+    timezone: '時區',
+    timezoneHint: '用於計算流量重設的日期',
+    timezoneEmpty: '沒有符合的時區',
+    error: {
+      invalid: '不支援該時區',
     },
   },
 } satisfies Messages

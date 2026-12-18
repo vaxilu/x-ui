@@ -419,7 +419,7 @@ export default function NodesPage() {
       )
     }
     return (
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-4">
         {rows.map(({ node, groups: nodeGroups, foot, metrics }) => (
           <Card key={node.id} className="py-4">
             <CardContent className="flex flex-col gap-3 px-4">

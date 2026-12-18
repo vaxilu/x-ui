@@ -143,7 +143,7 @@ func TestUserAPI(t *testing.T) {
 
 	reset := decode[userResp](t, do(r, "POST", "/api/users/"+itoa(bob.ID)+"/uuid", "", h).Body.Bytes())
 	if reset.UUID == bob.UUID || len(reset.UUID) != 36 {
-		t.Fatalf("重置凭据后 UUID 应变化: %s → %s", bob.UUID, reset.UUID)
+		t.Fatalf("重置后 UUID 应变化: %s → %s", bob.UUID, reset.UUID)
 	}
 	if w := do(r, "POST", "/api/users/999/traffic/reset", "", h); w.Code != http.StatusNotFound {
 		t.Fatalf("重置不存在用户的流量: 期望 404，得到 %d", w.Code)

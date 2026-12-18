@@ -42,13 +42,15 @@ func newTestRouter(t *testing.T) (*gin.Engine, string) {
 		Limiter:    service.NewLoginLimiter(2, time.Minute, time.Minute),
 		Nodes:      service.NewNodeService(db),
 		Groups:     service.NewNodeGroupService(db),
-		Plans:      service.NewPlanService(db),
+		Plans:      service.NewPlanService(db, time.Now),
 		Inbounds:   service.NewInboundService(db),
 		DNS:        service.NewDNSAccountService(db),
 		Certs:      service.NewCertificateService(db, service.NewCertWorker(db, nil, time.Now), time.Now),
 		NodeStatus: service.NewNodeStatusStore(),
 		CoreSync:   service.NewCoreSyncService(db, users, coreStatus),
 		CoreStatus: coreStatus,
+		Subs:       service.NewSubscriptionService(db, users),
+		Settings:   service.NewSettingService(db, time.Now),
 	})
 	if err != nil {
 		t.Fatal(err)
