@@ -2,7 +2,9 @@ package command
 
 import (
 	"bytes"
+	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,8 +18,12 @@ import (
 )
 
 func run(args ...string) (code int, out, errOut string) {
+	return runInput("", args...)
+}
+
+func runInput(in string, args ...string) (code int, out, errOut string) {
 	var o, e bytes.Buffer
-	code = (&Runner{Out: &o, Err: &e}).Run(args)
+	code = (&Runner{In: strings.NewReader(in), Out: &o, Err: &e, Version: "1.2.3"}).Run(args)
 	return code, o.String(), e.String()
 }
 
@@ -126,10 +132,14 @@ func TestRejects(t *testing.T) {
 		t.Fatal(err)
 	}
 	missing := filepath.Join(empty, "missing")
-	for _, command := range []string{"reset-password", "disable-https"} {
+	for _, command := range []string{"reset-password", "disable-https", "backup"} {
 		for _, dir := range []string{empty, missing, noDB, old} {
 			before := list(dir)
-			if code, out, errOut := run(command, "-dir", dir); code != 1 || out != "" || errOut == "" {
+			args := []string{command, "-dir", dir}
+			if command == "backup" {
+				args = append(args, filepath.Join(empty, "backup.tar.gz"))
+			}
+			if code, out, errOut := run(args...); code != 1 || out != "" || errOut == "" {
 				t.Errorf("%s %s: %d %q %q", command, dir, code, out, errOut)
 			}
 			if after := list(dir); after != before {
@@ -137,10 +147,123 @@ func TestRejects(t *testing.T) {
 			}
 		}
 	}
-	for _, args := range [][]string{{"nope"}, {"disable-https", "extra"}, {"disable-https", "-nope"}, {"disable-https", "-username", "x"}} {
+	for _, args := range [][]string{{"nope"}, {"disable-https", "extra"}, {"disable-https", "-nope"}, {"disable-https", "-username", "x"},
+		{"-dir", noDB}, {"status", "extra"}, {"start", "-dir", noDB}, {"set-port"}, {"set-port", "1", "2"}, {"update", "1", "2"}} {
 		if code, _, errOut := run(args...); code != 2 || !strings.Contains(errOut, "用法") {
 			t.Errorf("%v: %d %q", args, code, errOut)
 		}
+	}
+}
+
+func TestUsage(t *testing.T) {
+	for _, args := range [][]string{nil, {"help"}, {"-h"}} {
+		if code, out, errOut := run(args...); code != 0 || out != Usage || errOut != "" {
+			t.Errorf("%v: %d %q %q", args, code, out, errOut)
+		}
+	}
+}
+
+func TestResetPasswordInput(t *testing.T) {
+	dir, db := newPanel(t, model.User{Username: "root", Role: model.RoleAdmin, PasswordHash: "old", Enabled: true})
+	for _, in := range []string{"", "\n", "short\n", strings.Repeat("p", 73)} {
+		if code, out, errOut := runInput(in, "reset-password", "-dir", dir, "-input"); code != 1 || out != "" || !strings.Contains(errOut, service.ErrPasswordInvalid.Error()) {
+			t.Errorf("%q: %d %q %q", in, code, out, errOut)
+		}
+	}
+	const password = " pass word "
+	code, out, errOut := runInput(password+"\r\n", "reset-password", "-dir", dir, "-input")
+	if code != 0 || strings.Contains(out, password) || !strings.Contains(out, "root") {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	users, err := service.NewUserService(db, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.Login("root", password); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSetPort(t *testing.T) {
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, used, _ := net.SplitHostPort(l.Addr().String())
+	defer l.Close()
+	free, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := net.SplitHostPort(free.Addr().String())
+	free.Close()
+
+	dir, _ := newPanel(t)
+	for _, c := range []struct {
+		in, port string
+		code     int
+		listen   string
+	}{
+		{"y\n", "0", 1, ":54321"},
+		{"y\n", "65536", 1, ":54321"},
+		{"y\n", "http", 1, ":54321"},
+		{"y\n", used, 1, ":54321"},
+		{"", port, 1, ":54321"},
+		{"n\n", port, 1, ":54321"},
+		{"", "54321", 0, ":54321"},
+		{"Y\n", port, 0, ":" + port},
+	} {
+		code, out, errOut := runInput(c.in, "set-port", "-dir", dir, c.port)
+		cfg, err := config.Load(dir)
+		if err != nil || code != c.code || cfg.Web.Listen != c.listen {
+			t.Errorf("%+v: %d %q %q %q %v", c, code, out, errOut, cfg.Web.Listen, err)
+		}
+	}
+}
+
+func TestUpdateRejectsVersion(t *testing.T) {
+	for _, v := range []string{"uninstall", "latest", "v1.0.0", "-1", "1.0/../x", "1 0"} {
+		if code, _, errOut := run("update", "--", v); code != 1 || !strings.Contains(errOut, "版本号") {
+			t.Errorf("%q: %d %q", v, code, errOut)
+		}
+	}
+}
+
+func TestBackup(t *testing.T) {
+	dir, db := newPanel(t, model.User{Username: "root", Role: model.RoleAdmin, Enabled: true})
+	dest := filepath.Join(t.TempDir(), "b.tar.gz")
+
+	// 面板的写事务没有提交时，备份里是提交前的完整数据
+	tx := db.Begin()
+	if err := tx.Create(&model.User{Username: "pending", UUID: "p", SubToken: "p"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := run("backup", "-dir", dir, dest)
+	tx.Rollback()
+	if code != 0 || !strings.Contains(out, dest) || errOut != "" {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	if info, err := os.Stat(dest); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", info, err)
+	}
+	if left, _ := os.ReadDir(filepath.Dir(dest)); len(left) != 1 {
+		t.Errorf("留下了临时文件: %v", left)
+	}
+	before, _ := os.ReadFile(dest)
+	if code, _, _ := run("backup", "-dir", dir, dest); code != 1 {
+		t.Error("不应覆盖已有文件")
+	}
+	if after, _ := os.ReadFile(dest); !bytes.Equal(before, after) {
+		t.Error("已有的备份被改动")
+	}
+
+	restored := t.TempDir()
+	if out, err := exec.Command("tar", "-xzf", dest, "-C", restored).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	// 能用恢复出来的目录重置密码，说明配置和数据库都完整
+	if code, out, errOut := run("reset-password", "-dir", restored); code != 0 || !strings.Contains(out, "root") {
+		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 }
 

@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -104,8 +106,15 @@ func Load(dir string) (Config, error) {
 		return c, err
 	}
 
+	return parse(dir, path)
+}
+
+// parse 解析配置，source 是文件路径或 []byte 形式的内容，没有写的项取默认值
+func parse(dir string, source any) (Config, error) {
+	c := Config{Dir: dir}
+	path := filepath.Join(dir, FileName)
 	// 只认整行注释，mysql 密码里可能有 # 或 ;
-	file, err := ini.LoadSources(ini.LoadOptions{IgnoreInlineComment: true}, []byte(defaultConf), path)
+	file, err := ini.LoadSources(ini.LoadOptions{IgnoreInlineComment: true}, []byte(defaultConf), source)
 	if err != nil {
 		return c, fmt.Errorf("解析 %s: %w", path, err)
 	}
@@ -141,6 +150,75 @@ func Load(dir string) (Config, error) {
 	return c, nil
 }
 
+// SetListen 修改配置文件中的监听地址，保留注释和其他内容
+func (c Config) SetListen(listen string) error {
+	path, err := filepath.EvalSymlinks(filepath.Join(c.Dir, FileName))
+	if err != nil {
+		return err
+	}
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	edited := replaceListen(string(old), listen)
+	want := c
+	want.Web.Listen = listen
+	// 按行修改识别不了 ini 的全部写法，写入前确认只有监听地址变了
+	if got, err := parse(c.Dir, []byte(edited)); err != nil || got != want {
+		return fmt.Errorf("无法自动修改 %s，请手动修改 web.listen", path)
+	}
+
+	// 先写临时文件再改名，中途失败不会损坏配置；CreateTemp 创建的文件权限是 0600
+	f, err := os.CreateTemp(filepath.Dir(path), FileName+".*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.WriteString(edited)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func replaceListen(conf, listen string) string {
+	setting := "listen = " + listen
+	lines := strings.Split(conf, "\n")
+	section, web, found := "", -1, false
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = strings.TrimSpace(line[1 : len(line)-1])
+			if section == "web" {
+				web = i
+			}
+			continue
+		}
+		if key, _, ok := strings.Cut(line, "="); ok && section == "web" && strings.TrimSpace(key) == "listen" {
+			lines[i], found = setting, true
+		}
+	}
+	switch {
+	case found:
+	case web >= 0:
+		lines = slices.Insert(lines, web+1, setting)
+	default:
+		lines = append(lines, "[web]", setting, "")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// BackupSQLite 把正在使用的 sqlite 数据库完整复制到 dest，dest 不能已存在
+func (d Database) BackupSQLite(db *gorm.DB, dest string) error {
+	return db.Exec("VACUUM INTO ?", dest).Error
+}
+
 // mysqlDSN 由驱动负责拼接和转义，密码里的 @ : / 等字符不会破坏 DSN
 func (d Database) mysqlDSN() string {
 	c := gomysql.NewConfig()
@@ -153,6 +231,14 @@ func (d Database) mysqlDSN() string {
 	c.Loc = time.Local
 	c.Params = map[string]string{"charset": "utf8mb4"}
 	return c.FormatDSN()
+}
+
+// String 返回用于显示的说明，不含密码
+func (d Database) String() string {
+	if d.Type == MySQL {
+		return fmt.Sprintf("mysql，%s/%s", net.JoinHostPort(d.Host, strconv.Itoa(d.Port)), d.Name)
+	}
+	return "sqlite，" + d.Path
 }
 
 func (d Database) Open() (*gorm.DB, error) {

@@ -4,7 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/local/x-ui/x-ui
+ExecStart=/usr/local/x-ui/x-ui run
 Restart=on-failure
 RestartSec=5
 

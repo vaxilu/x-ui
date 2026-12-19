@@ -32,19 +32,33 @@ Data from 0.3.x is not compatible with the new version, so a direct upgrade is n
 
 ## Updating
 
-Run the install command again to update the panel. Node servers then update to the same version automatically without interrupting proxy connections. To install a specific version, add it to the end of the command, such as `1.0.0`.
+Run `x-ui update` to update the panel (on 1.0.0, run the install command again instead). Node servers then update to the same version automatically without interrupting proxy connections. To install a specific version, add it to the end of the command, such as `x-ui update 1.0.1`.
 
 To update the Xray core, click **Update cores** on the Nodes page. Proxy connections are briefly interrupted during the update.
 
 ## Maintenance commands
 
-```bash
-x-ui reset-password        # Reset the admin password
-x-ui disable-https         # Turn off HTTPS for the panel
-journalctl -u x-ui -f      # View panel logs
-```
+| Command | Description |
+|---|---|
+| `x-ui` | List all commands |
+| `x-ui status` | Show the running status and configuration |
+| `x-ui start` | Start the panel |
+| `x-ui stop` | Stop the panel |
+| `x-ui restart` | Restart the panel |
+| `x-ui log` | View logs |
+| `x-ui update` | Update the panel |
+| `x-ui set-port 8080` | Change the panel port |
+| `x-ui reset-password` | Reset the admin password to a random one |
+| `x-ui reset-password -input` | Enter a new admin password yourself |
+| `x-ui disable-https` | Turn off HTTPS for the panel |
+| `x-ui backup` | Back up the configuration and SQLite database |
+| `x-ui uninstall` | Uninstall the panel, keeping its configuration and data |
 
-The configuration file is `/etc/x-ui/x-ui.conf`. Edit it to change the listening port or use MySQL, then run `systemctl restart x-ui`. Switching to MySQL does not migrate existing data. Run `x-ui reset-password` to get a new password.
+After changing the port, run the install command again on every node. Users also need to import their subscriptions again.
+
+To restore a backup, run `x-ui stop`, extract the backup file into `/etc/x-ui`, then run `x-ui start`. With MySQL, the backup contains only the configuration file. Use `mysqldump` to back up the database.
+
+The configuration file is `/etc/x-ui/x-ui.conf`. Run `x-ui restart` after editing it. Switching to MySQL does not migrate existing data. Run `x-ui reset-password` to get a new password.
 
 ## Uninstalling
 

@@ -7,7 +7,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"strings"
 	"time"
 	// 服务器上可能没有安装时区数据
 	_ "time/tzdata"
@@ -26,14 +25,15 @@ import (
 var Version = "dev"
 
 func main() {
-	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
-		os.Exit((&command.Runner{Out: os.Stdout, Err: os.Stderr}).Run(os.Args[1:]))
+	if len(os.Args) < 2 || os.Args[1] != "run" {
+		os.Exit((&command.Runner{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Version: Version}).Run(os.Args[1:]))
 	}
-	flag.Usage = func() { fmt.Fprint(os.Stderr, command.Usage) }
-	dir := flag.String("dir", config.DefaultDir, "配置目录，面板的配置文件、数据库等都存放在这里")
-	flag.Parse()
-	if flag.NArg() > 0 {
-		flag.Usage()
+	flags := flag.NewFlagSet("run", flag.ExitOnError)
+	flags.Usage = func() { fmt.Fprint(os.Stderr, command.Usage) }
+	dir := flags.String("dir", config.DefaultDir, "")
+	_ = flags.Parse(os.Args[2:])
+	if flags.NArg() > 0 {
+		flags.Usage()
 		os.Exit(2)
 	}
 	gin.SetMode(gin.ReleaseMode)

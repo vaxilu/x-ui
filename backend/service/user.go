@@ -62,7 +62,7 @@ func (in UserInput) normalize() (UserInput, error) {
 	if !out.Role.CanLogin() {
 		out.Password = ""
 	}
-	if out.Password != "" && (utf8.RuneCountInString(out.Password) < passwordMinLen || len(out.Password) > passwordMaxBytes) {
+	if out.Password != "" && !validPassword(out.Password) {
 		return out, ErrPasswordInvalid
 	}
 	if out.ExpireAt != nil {
@@ -70,6 +70,10 @@ func (in UserInput) normalize() (UserInput, error) {
 		out.ExpireAt = &t
 	}
 	return out, nil
+}
+
+func validPassword(password string) bool {
+	return utf8.RuneCountInString(password) >= passwordMinLen && len(password) <= passwordMaxBytes
 }
 
 // hashPassword 返回新密码的哈希，没有填写新密码时返回空串
@@ -186,13 +190,17 @@ func (e *AmbiguousAdminError) Error() string {
 	return "有多个管理员，请指定用户名: " + strings.Join(e.Usernames, "、")
 }
 
-// ResetPassword 为管理员生成新密码，返回用户名和明文密码。username 为空时要求只有一个管理员
-func (s *UserService) ResetPassword(username string) (string, string, error) {
+// ResetPassword 修改管理员的密码，返回用户名和明文密码。username 为空时要求只有一个管理员，password 为空时随机生成
+func (s *UserService) ResetPassword(username, password string) (string, string, error) {
+	if password == "" {
+		password = rand.Text()
+	} else if !validPassword(password) {
+		return "", "", ErrPasswordInvalid
+	}
 	user, err := s.findAdmin(username)
 	if err != nil {
 		return "", "", err
 	}
-	password := rand.Text()
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return "", "", err

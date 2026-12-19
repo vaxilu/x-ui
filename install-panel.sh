@@ -35,7 +35,7 @@ uninstall() {
 
 # 读取初始的用户名和密码。只接受 ASCII 可见字符：终端编码不同时，其他字符可能与浏览器输入的不一致
 read_account() {
-    local LC_ALL=C again
+    local LC_ALL=C
     while true; do
         read -rp "设置管理员用户名（直接回车使用 admin）: " username
         username=${username:-admin}
@@ -43,17 +43,9 @@ read_account() {
         echo "用户名只能使用英文字母、数字和符号，最长 64 个字符"
     done
     while true; do
-        IFS= read -rsp "设置管理员密码（直接回车随机生成）: " password
-        echo
-        [[ -n $password ]] || break
-        if [[ ! $password =~ ^[!-~]{8,72}$ ]]; then
-            echo "密码为 8～72 个字符，只能使用英文字母、数字和符号"
-            continue
-        fi
-        IFS= read -rsp "再次输入密码: " again
-        echo
-        [[ $password == "$again" ]] && break
-        echo "两次输入的密码不一致"
+        IFS= read -rp "设置管理员密码（直接回车随机生成）: " password
+        [[ -z $password || $password =~ ^[!-~]{8,72}$ ]] && break
+        echo "密码为 8～72 个字符，只能使用英文字母、数字和符号"
     done
 }
 

@@ -32,19 +32,33 @@ bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel
 
 ## 更新
 
-重新运行安装命令即可更新面板，节点服务端会自动更新到相同版本，不中断代理。在命令末尾加上版本号可以安装指定版本，如 `1.0.0`。
+运行 `x-ui update` 更新面板（1.0.0 请重新运行安装命令），节点服务端会自动更新到相同版本，不中断代理。在命令末尾加上版本号可以安装指定版本，如 `x-ui update 1.0.1`。
 
 Xray 内核在节点页面点击「更新内核」更新，更新时代理会短暂中断。
 
 ## 维护命令
 
-```bash
-x-ui reset-password        # 重置管理员密码
-x-ui disable-https         # 关闭面板的 HTTPS
-journalctl -u x-ui -f      # 查看面板日志
-```
+| 命令 | 作用 |
+|---|---|
+| `x-ui` | 查看全部命令 |
+| `x-ui status` | 查看运行状态和配置 |
+| `x-ui start` | 启动面板 |
+| `x-ui stop` | 停止面板 |
+| `x-ui restart` | 重启面板 |
+| `x-ui log` | 查看日志 |
+| `x-ui update` | 更新面板 |
+| `x-ui set-port 8080` | 修改面板端口 |
+| `x-ui reset-password` | 随机重置管理员密码 |
+| `x-ui reset-password -input` | 自己输入新的管理员密码 |
+| `x-ui disable-https` | 关闭面板的 HTTPS |
+| `x-ui backup` | 备份配置和 SQLite 数据库 |
+| `x-ui uninstall` | 卸载面板，保留配置和数据 |
 
-配置文件是 `/etc/x-ui/x-ui.conf`，可以修改监听端口、改用 MySQL，修改后运行 `systemctl restart x-ui`。改用 MySQL 不会迁移已有数据，需要运行 `x-ui reset-password` 获取新密码。
+修改端口后，需要在每个节点上重新运行安装命令，用户需要重新导入订阅。
+
+恢复备份时，先运行 `x-ui stop`，把备份文件解压到 `/etc/x-ui`，再运行 `x-ui start`。使用 MySQL 时备份中只有配置文件，数据库请用 `mysqldump` 备份。
+
+配置文件是 `/etc/x-ui/x-ui.conf`，修改后运行 `x-ui restart`。改用 MySQL 不会迁移已有数据，需要运行 `x-ui reset-password` 获取新密码。
 
 ## 卸载
 
