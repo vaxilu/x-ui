@@ -1,0 +1,79 @@
+name: 问题反馈 / Bug report
+description: 报告新版 x-ui（1.0.0 及以上）的问题 / Report a problem with x-ui 1.0.0 or later
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请删除内容里的密码、令牌、订阅地址、服务器 IP 和域名。
+
+        Before submitting, remove passwords, tokens, subscription URLs, server IPs and domains.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认 / Checklist
+      options:
+        - label: 我使用的是 1.0.0 及以上版本，不是旧版 0.3.x / I am using 1.0.0 or later, not 0.3.x
+          required: true
+        - label: 我已搜索过，没有相同的问题 / I have searched and found no existing issue
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出现问题的部分 / Affected area
+      options:
+        - 安装、更新或卸载 / Installation, update or removal
+        - 面板网页 / Web panel
+        - 节点离线或不同步 / Node offline or not syncing
+        - 代理连接 / Proxy connection
+        - 订阅 / Subscription
+        - 证书 / Certificates
+        - 其他 / Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 面板版本 / Panel version
+      description: 运行 `x-ui status` 查看 / Run `x-ui status`
+      placeholder: 1.0.1
+    validations:
+      required: true
+  - type: input
+    id: core
+    attributes:
+      label: 内核版本 / Core version
+      description: 节点或代理问题请填写，在面板的节点页面查看 / For node or proxy problems, see the Nodes page
+      placeholder: 1.0.0
+  - type: input
+    id: system
+    attributes:
+      label: 系统和架构 / OS and architecture
+      placeholder: Ubuntu 24.04, amd64
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 实际发生了什么，原本应该是什么结果；代理问题请写明协议、传输方式和客户端 / What happened and what you expected. For proxy problems, include the protocol, transport and client
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / Logs
+      description: |
+        面板 / Panel: `journalctl -u x-ui -n 100 --no-pager`
+        节点 / Node: `journalctl -u x-ui-server -n 100 --no-pager`
+      render: text
