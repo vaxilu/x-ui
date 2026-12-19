@@ -4,9 +4,7 @@
 
 支持多节点、多协议、多用户的代理管理面板。
 
-> **新版正在重构开发中，暂不能安装使用。** `main` 分支是新版代码，功能和数据结构随时可能变动。
-
-## 新版功能
+## 功能
 
 - 一个面板管理多台节点，查看节点是否在线和负载
 - 用户、套餐和节点分组，可按套餐设置总流量、限速和设备数
@@ -19,7 +17,44 @@
 - SQLite 和 MySQL 数据库
 - 适配手机的网页界面，支持多语言和深色模式
 
-新版与旧版 0.3.x 的数据不兼容，不能直接升级。
+## 安装
+
+需要使用 systemd 的 Linux（amd64 或 arm64），用 root 运行：
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh)
+```
+
+1. 安装完成后会显示访问地址和初始密码，用 `admin` 登录，默认端口是 54321。
+2. 在节点页面点击「添加节点」，保存后复制安装命令，到节点服务器上用 root 运行。节点服务器要能访问面板地址，面板和节点可以装在同一台服务器上。
+
+旧版 0.3.x 的数据与新版不兼容，不能直接升级。要在同一台服务器上改用新版，请先备份并卸载旧版，卸载会删除旧版的全部数据。
+
+## 更新
+
+重新运行安装命令即可更新面板，节点服务端会自动更新到相同版本，不中断代理。在命令末尾加上版本号可以安装指定版本，如 `1.0.0`。
+
+Xray 内核在节点页面点击「更新内核」更新，更新时代理会短暂中断。
+
+## 维护命令
+
+```bash
+x-ui reset-password        # 重置管理员密码
+x-ui disable-https         # 关闭面板的 HTTPS
+journalctl -u x-ui -f      # 查看面板日志
+```
+
+配置文件是 `/etc/x-ui/x-ui.conf`，可以修改监听端口、改用 MySQL，修改后运行 `systemctl restart x-ui`。改用 MySQL 不会迁移已有数据，需要运行 `x-ui reset-password` 获取新密码。
+
+## 卸载
+
+```bash
+# 卸载面板，保留 /etc/x-ui 中的配置和数据
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh) uninstall
+
+# 卸载节点，在节点服务器上运行
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-server.sh) uninstall
+```
 
 ## 界面截图
 
@@ -31,7 +66,7 @@
 
 ## 安装旧版
 
-当前可安装的版本是 0.3.2：
+旧版 0.3.2 不再更新，仍可安装：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/0.3.2/install.sh) 0.3.2

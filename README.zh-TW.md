@@ -4,9 +4,7 @@
 
 支援多節點、多協定、多使用者的代理管理面板。
 
-> **新版正在重構開發中，暫時無法安裝使用。** `main` 分支是新版程式碼，功能和資料結構隨時可能變動。
-
-## 新版功能
+## 功能
 
 - 一個面板管理多台節點，查看節點是否在線和負載
 - 使用者、方案和節點分組，可依方案設定總流量、限速和裝置數
@@ -19,7 +17,44 @@
 - SQLite 和 MySQL 資料庫
 - 適合手機使用的網頁介面，支援多語言和深色模式
 
-新版與舊版 0.3.x 的資料不相容，無法直接升級。
+## 安裝
+
+需要使用 systemd 的 Linux（amd64 或 arm64），以 root 執行：
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh)
+```
+
+1. 安裝完成後會顯示存取位址和初始密碼，使用 `admin` 登入，預設連接埠是 54321。
+2. 在節點頁面點擊「新增節點」，儲存後複製安裝指令，到節點伺服器上以 root 執行。節點伺服器要能存取面板位址，面板和節點可以裝在同一台伺服器上。
+
+舊版 0.3.x 的資料與新版不相容，無法直接升級。要在同一台伺服器上改用新版，請先備份並解除安裝舊版，解除安裝會刪除舊版的全部資料。
+
+## 更新
+
+重新執行安裝指令即可更新面板，節點服務端會自動更新到相同版本，不中斷代理。在指令末尾加上版本號可以安裝指定版本，如 `1.0.0`。
+
+Xray 核心在節點頁面點擊「更新核心」更新，更新時代理會短暫中斷。
+
+## 維護指令
+
+```bash
+x-ui reset-password        # 重設管理員密碼
+x-ui disable-https         # 關閉面板的 HTTPS
+journalctl -u x-ui -f      # 查看面板日誌
+```
+
+設定檔是 `/etc/x-ui/x-ui.conf`，可以修改監聽連接埠、改用 MySQL，修改後執行 `systemctl restart x-ui`。改用 MySQL 不會遷移既有資料，需要執行 `x-ui reset-password` 取得新密碼。
+
+## 解除安裝
+
+```bash
+# 解除安裝面板，保留 /etc/x-ui 中的設定和資料
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh) uninstall
+
+# 解除安裝節點，在節點伺服器上執行
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-server.sh) uninstall
+```
 
 ## 介面截圖
 
@@ -31,7 +66,7 @@
 
 ## 安裝舊版
 
-目前可安裝的版本是 0.3.2：
+舊版 0.3.2 不再更新，仍可安裝：
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/0.3.2/install.sh) 0.3.2

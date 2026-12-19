@@ -4,9 +4,7 @@
 
 A proxy management panel for multiple nodes, protocols and users.
 
-> **The new version is being rewritten and cannot be installed yet.** The `main` branch contains the new code. Features and data structures may change at any time.
-
-## What's in the new version
+## Features
 
 - Manage multiple nodes from one panel, with online status and system load
 - Users, plans and node groups, with traffic, speed and device limits per plan
@@ -19,7 +17,44 @@ A proxy management panel for multiple nodes, protocols and users.
 - SQLite and MySQL databases
 - Mobile-friendly web interface with multiple languages and dark mode
 
-Data from 0.3.x is not compatible with the new version, so a direct upgrade is not possible.
+## Installation
+
+Requires Linux with systemd (amd64 or arm64). Run as root:
+
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh)
+```
+
+1. The panel address and initial password are shown when installation finishes. Log in as `admin`. The default port is 54321.
+2. On the Nodes page, click **Add node**. After saving, copy the install command and run it as root on the node server. The node server must be able to reach the panel address. The panel and a node can share the same server.
+
+Data from 0.3.x is not compatible with the new version, so a direct upgrade is not possible. To switch to the new version on the same server, back up and uninstall the old version first. Uninstalling deletes all of its data.
+
+## Updating
+
+Run the install command again to update the panel. Node servers then update to the same version automatically without interrupting proxy connections. To install a specific version, add it to the end of the command, such as `1.0.0`.
+
+To update the Xray core, click **Update cores** on the Nodes page. Proxy connections are briefly interrupted during the update.
+
+## Maintenance commands
+
+```bash
+x-ui reset-password        # Reset the admin password
+x-ui disable-https         # Turn off HTTPS for the panel
+journalctl -u x-ui -f      # View panel logs
+```
+
+The configuration file is `/etc/x-ui/x-ui.conf`. Edit it to change the listening port or use MySQL, then run `systemctl restart x-ui`. Switching to MySQL does not migrate existing data. Run `x-ui reset-password` to get a new password.
+
+## Uninstalling
+
+```bash
+# Uninstall the panel, keeping the configuration and data in /etc/x-ui
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh) uninstall
+
+# Uninstall a node (run on the node server)
+bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-server.sh) uninstall
+```
 
 ## Screenshots
 
@@ -31,7 +66,7 @@ Data from 0.3.x is not compatible with the new version, so a direct upgrade is n
 
 ## Install the old version
 
-The version currently available for installation is 0.3.2:
+Version 0.3.2 is no longer updated but can still be installed:
 
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/0.3.2/install.sh) 0.3.2
