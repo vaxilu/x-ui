@@ -5,22 +5,21 @@ export class Clipboard {
       await navigator.clipboard.writeText(text)
       return
     }
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.readOnly = true
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    // 放在当前焦点旁边：对话框会把移到外面的焦点拉回去，导致选区丢失
-    ;(active?.parentElement ?? document.body).append(textarea)
-    textarea.select()
+    // 选中普通文本不需要焦点：对话框会把移到外面的焦点拉回去，用输入框会丢失选区
+    const span = document.createElement('span')
+    span.textContent = text
+    span.style.cssText =
+      'position:fixed;top:0;opacity:0;white-space:pre;-webkit-user-select:text;user-select:text'
+    document.body.append(span)
+    const selection = getSelection()
+    selection?.selectAllChildren(span)
     try {
       if (!document.execCommand('copy')) {
         throw new Error('copy command failed')
       }
     } finally {
-      textarea.remove()
-      active?.focus()
+      selection?.removeAllRanges()
+      span.remove()
     }
   }
 }
