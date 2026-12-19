@@ -33,8 +33,75 @@ uninstall() {
     echo "面板已卸载，配置和数据保留在 $CONF_DIR"
 }
 
+# 读取初始的用户名和密码。只接受 ASCII 可见字符：终端编码不同时，其他字符可能与浏览器输入的不一致
+read_account() {
+    local LC_ALL=C again
+    while true; do
+        read -rp "设置管理员用户名（直接回车使用 admin）: " username
+        username=${username:-admin}
+        [[ $username =~ ^[!-~]{1,64}$ ]] && break
+        echo "用户名只能使用英文字母、数字和符号，最长 64 个字符"
+    done
+    while true; do
+        IFS= read -rsp "设置管理员密码（直接回车随机生成）: " password
+        echo
+        [[ -n $password ]] || break
+        if [[ ! $password =~ ^[!-~]{8,72}$ ]]; then
+            echo "密码为 8～72 个字符，只能使用英文字母、数字和符号"
+            continue
+        fi
+        IFS= read -rsp "再次输入密码: " again
+        echo
+        [[ $password == "$again" ]] && break
+        echo "两次输入的密码不一致"
+    done
+}
+
+# 调用本机面板的接口：api <方法> <路径> <令牌> [内容]。令牌和内容不出现在命令行参数里
+api() {
+    curl -sf --noproxy '*' -X "$1" -K <(printf 'header = "Authorization: Bearer %s"\n' "$3") \
+        -H 'Content-Type: application/json' --data-binary @<(printf '%s' "${4:-}") "http://127.0.0.1:54321/api$2"
+}
+
+# 把初始账号 admin 改成指定的用户名和密码：set_account <当前密码> <用户名> <新密码>，新密码为空时不改
+set_account() {
+    local token id body username=$2 password=$3
+    for _ in {1..30}; do
+        token=$(api POST /login '' "{\"username\":\"admin\",\"password\":\"$1\"}") && break
+        sleep 1
+    done
+    token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' <<<"$token")
+    id=$(api GET /me "$token" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+    [[ $token && $id ]] || return 1
+    username=${username//\\/\\\\} password=${password//\\/\\\\}
+    username=${username//\"/\\\"} password=${password//\"/\\\"}
+    body="{\"username\":\"$username\",\"password\":\"$password\",\"role\":\"admin\",\"enabled\":true}"
+    api PUT "/users/$id" "$token" "$body" >/dev/null
+}
+
+# 设置并显示初始账号，使用 install_panel 中的变量
+show_account() {
+    # 输出格式为「用户 admin 的新密码: 密码（只显示这一次）」
+    initial=${initial#*: }
+    initial=${initial%%（*}
+    if [[ -z $initial ]]; then
+        echo "获取初始密码失败，请执行 x-ui reset-password"
+        return
+    fi
+    if [[ $username != admin || $password ]] && ! set_account "$initial" "$username" "$password"; then
+        echo "设置用户名和密码失败，请先用下面的账号登录，再到用户页面修改"
+        username=admin password=''
+    fi
+    echo "用户名: $username"
+    if [[ $password ]]; then
+        echo "密码: 安装时输入的密码"
+    else
+        echo "密码: $initial（只显示这一次）"
+    fi
+}
+
 install_panel() {
-    local version=$1 arch url tmp fresh='' password=''
+    local version=$1 arch url tmp fresh='' username=admin password='' initial=''
 
     case $(uname -m) in
         x86_64 | amd64) arch=amd64 ;;
@@ -47,6 +114,12 @@ install_panel() {
         url=$REPO/releases/download/$version
     fi
 
+    [[ -e $CONF_DIR/x-ui.conf ]] || fresh=1
+    # 没有终端时不提问，使用默认值
+    if [[ $fresh && -t 0 ]]; then
+        read_account
+    fi
+
     tmp=$(mktemp -d)
     trap "rm -rf '$tmp'" EXIT
     echo "正在下载面板（${version}，${arch}）"
@@ -54,7 +127,6 @@ install_panel() {
         die "下载失败，请确认版本存在，并且服务器能访问 GitHub"
     tar -xzf "$tmp/x-ui.tar.gz" -C "$tmp"
 
-    [[ -e $CONF_DIR/x-ui.conf ]] || fresh=1
     mkdir -p "$BIN_DIR"
     install -m 755 "$tmp/x-ui/x-ui" "$BIN_DIR/x-ui"
     install -m 644 "$tmp/x-ui/x-ui.service" "$UNIT"
@@ -66,7 +138,7 @@ install_panel() {
     if [[ $fresh ]]; then
         # 首次启动要先建库和创建管理员，完成前重置密码会失败
         for _ in {1..30}; do
-            password=$("$BIN_DIR/x-ui" reset-password 2>/dev/null) && break
+            initial=$("$BIN_DIR/x-ui" reset-password 2>/dev/null) && break
             sleep 1
         done
     fi
@@ -78,7 +150,7 @@ install_panel() {
     echo "面板安装完成，正在运行"
     if [[ $fresh ]]; then
         echo "访问地址: http://服务器IP:54321"
-        echo "${password:-获取初始密码失败，请执行 x-ui reset-password}"
+        show_account
     fi
     echo
     echo "配置文件: $CONF_DIR/x-ui.conf，修改后执行 systemctl restart x-ui"

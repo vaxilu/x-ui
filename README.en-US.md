@@ -25,7 +25,7 @@ Requires Linux with systemd (amd64 or arm64). Run as root:
 bash <(curl -Ls https://raw.githubusercontent.com/vaxilu/x-ui/main/install-panel.sh)
 ```
 
-1. The panel address and initial password are shown when installation finishes. Log in as `admin`. The default port is 54321.
+1. Set the admin username and password when prompted, or press Enter to use `admin` and a random password. The panel address and account are shown when installation finishes. The default port is 54321.
 2. On the Nodes page, click **Add node**. After saving, copy the install command and run it as root on the node server. The node server must be able to reach the panel address. The panel and a node can share the same server.
 
 Data from 0.3.x is not compatible with the new version, so a direct upgrade is not possible. To switch to the new version on the same server, back up and uninstall the old version first. Uninstalling deletes all of its data.
