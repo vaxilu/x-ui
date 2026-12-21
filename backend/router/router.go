@@ -88,6 +88,8 @@ func New(d Deps) (*gin.Engine, error) {
 
 	subs := controller.NewSubscriptionController(d.Subs)
 	r.GET(subPath+":token", subs.Content)
+	authed.GET("/subscription-templates", subs.Templates)
+	authed.PUT("/subscription-templates/:format", subs.UpdateTemplate)
 	authed.GET("/users/:id/subscription", subs.Get)
 	authed.POST("/users/:id/subscription/reset", subs.Reset)
 

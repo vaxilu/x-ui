@@ -480,6 +480,10 @@ export default {
     },
   },
   setting: {
+    tab: {
+      general: '一般',
+      template: '訂閱範本',
+    },
     timezone: '時區',
     timezoneHint: '用於計算流量重設的日期',
     timezoneEmpty: '沒有符合的時區',
@@ -491,6 +495,15 @@ export default {
         '啟用後只能透過 HTTPS 存取面板，需要重新登入。面板位址不在憑證網域中的節點會離線，訂閱會無法更新。',
       hostMismatch: '憑證不包含目前存取的位址 {{host}}，瀏覽器會提示連線不安全。',
       confirm: '啟用',
+    },
+    template: {
+      format: '訂閱格式',
+      reset: '恢復預設',
+      resetConfirm: '{{format}} 範本會恢復為預設內容，已修改的內容會遺失。',
+      error: {
+        invalid: '範本內容有誤，請檢查語法',
+        tooLong: '範本不能超過 64 KB',
+      },
     },
     error: {
       invalid: '時區或憑證無法使用',

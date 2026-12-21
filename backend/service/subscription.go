@@ -114,10 +114,12 @@ func (s *SubscriptionService) encode(format SubscriptionFormat, endpoints []*end
 			links[i] = e.link()
 		}
 		return []byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(links, "\n")))), nil
-	case FormatClash, FormatStash:
-		return encodeClash(endpoints, format == FormatStash)
-	case FormatSingBox:
-		return encodeSingBox(endpoints)
+	case FormatClash, FormatStash, FormatSingBox:
+		t, err := s.template(format)
+		if err != nil {
+			return nil, err
+		}
+		return t.encode(endpoints)
 	default:
 		return nil, fmt.Errorf("未知的订阅格式: %s", format)
 	}

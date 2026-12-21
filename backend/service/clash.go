@@ -1,6 +1,9 @@
 package service
 
 import (
+	"errors"
+	"fmt"
+
 	"go.yaml.in/yaml/v3"
 
 	"x-ui/proxy"
@@ -9,35 +12,100 @@ import (
 // object 是输出到客户端配置里的对象
 type object = map[string]any
 
-// proxyGroup 是客户端里供用户选择节点的分组。节点名总含空格，不会与它重名
-const proxyGroup = "Proxy"
+// clashGroup 是模板里的一个代理分组，只列出填入节点需要的字段
+type clashGroup struct {
+	Proxies           []string `yaml:"proxies"`
+	IncludeAll        bool     `yaml:"include-all"`
+	IncludeAllProxies bool     `yaml:"include-all-proxies"`
+}
 
-// encodeClash 生成 mihomo 的配置，内网地址直连，其余走代理。端口、DNS、TUN 由客户端决定
-func encodeClash(endpoints []*endpoint, stash bool) ([]byte, error) {
-	proxies := make([]object, len(endpoints))
-	names := make([]string, len(endpoints))
-	for i, e := range endpoints {
-		proxies[i], names[i] = e.clash(stash), e.Name
+// members 返回填入节点后的成员：写成 /正则/ 的成员换成名称匹配的节点，没有这种成员时加入全部节点
+func (g *clashGroup) members(names []string) ([]string, error) {
+	var filter nodeFilter
+	var fixed []string
+	for _, p := range g.Proxies {
+		m := delimitedPattern.FindStringSubmatch(p)
+		if m == nil {
+			fixed = append(fixed, p)
+			continue
+		}
+		re, err := filter.compile(m)
+		if err != nil {
+			return nil, err
+		}
+		filter.include = append(filter.include, re)
 	}
-	return yaml.Marshal(struct {
-		Proxies     []object `yaml:"proxies"`
-		ProxyGroups []object `yaml:"proxy-groups"`
-		Rules       []string `yaml:"rules"`
-	}{
-		Proxies:     proxies,
-		ProxyGroups: []object{{"name": proxyGroup, "type": "select", "proxies": names}},
-		Rules: []string{
-			"IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
-			"IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
-			"IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
-			"IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-			"IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
-			"IP-CIDR6,::1/128,DIRECT,no-resolve",
-			"IP-CIDR6,fc00::/7,DIRECT,no-resolve",
-			"IP-CIDR6,fe80::/10,DIRECT,no-resolve",
-			"MATCH," + proxyGroup,
-		},
-	})
+	return filter.fill(fixed, names), nil
+}
+
+// fillClash 在 YAML 节点树上修改，保留模板的键顺序：nameserver-policy 等配置按顺序匹配
+func (t *SubscriptionTemplate) fillClash(nodes []object, names []string) ([]byte, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(t.Content), &doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, errors.New("最外层应为映射")
+	}
+	root := doc.Content[0]
+	var cfg struct {
+		Proxies []object     `yaml:"proxies"`
+		Groups  []clashGroup `yaml:"proxy-groups"`
+	}
+	if err := root.Decode(&cfg); err != nil {
+		return nil, err
+	}
+	if err := t.appendYAML(root, "proxies", nodes); err != nil {
+		return nil, err
+	}
+	for i, group := range t.yamlField(root, "proxy-groups").Content {
+		if group.Kind == yaml.AliasNode {
+			group = group.Alias
+		}
+		if group.Kind != yaml.MappingNode {
+			return nil, fmt.Errorf("第 %d 个分组应为映射", i+1)
+		}
+		g := cfg.Groups[i]
+		// 这样的分组由客户端按 filter 加入节点
+		if g.IncludeAll || g.IncludeAllProxies {
+			continue
+		}
+		members, err := g.members(names)
+		if err != nil {
+			return nil, err
+		}
+		t.yamlField(group, "proxies").Content = nil
+		if err := t.appendYAML(group, "proxies", members); err != nil {
+			return nil, err
+		}
+	}
+	return yaml.Marshal(&doc)
+}
+
+// yamlField 返回映射里 key 的值，没有时添加一个空值
+func (*SubscriptionTemplate) yamlField(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			if v := m.Content[i+1]; v.Kind != yaml.AliasNode {
+				return v
+			}
+			return m.Content[i+1].Alias
+		}
+	}
+	v := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}
+	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, v)
+	return v
+}
+
+// appendYAML 在映射里 key 对应的列表末尾追加 items，值为空时视为空列表
+func (t *SubscriptionTemplate) appendYAML(m *yaml.Node, key string, items any) error {
+	var list yaml.Node
+	if err := list.Encode(items); err != nil {
+		return err
+	}
+	v := t.yamlField(m, key)
+	*v = yaml.Node{Kind: yaml.SequenceNode, Anchor: v.Anchor, Content: append(v.Content, list.Content...)}
+	return nil
 }
 
 // clash 返回 mihomo 的节点配置，stash 为 true 时按 Stash 调整；客户端不支持时返回 nil

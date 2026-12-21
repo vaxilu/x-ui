@@ -33,3 +33,32 @@ export class SettingApi {
     }
   }
 }
+
+export type TemplateFormat = 'clash' | 'stash' | 'sing-box'
+
+export interface SubscriptionTemplate {
+  format: TemplateFormat
+  content: string
+}
+
+export class SubscriptionTemplateApi {
+  static list(): Promise<SubscriptionTemplate[]> {
+    return api.get<SubscriptionTemplate[]>('/subscription-templates')
+  }
+
+  // content 为空时恢复默认模板；返回正在使用的模板
+  static update({ format, content }: SubscriptionTemplate): Promise<SubscriptionTemplate> {
+    return api.put<SubscriptionTemplate>(`/subscription-templates/${format}`, { content })
+  }
+
+  // 同 SettingApi.errorKey
+  static errorKey(err: unknown): string | null {
+    if (err instanceof ApiError && err.status === 400) {
+      return 'setting.template.error.invalid'
+    }
+    if (err instanceof ApiError && err.status === 413) {
+      return 'setting.template.error.tooLong'
+    }
+    return SettingApi.errorKey(err)
+  }
+}

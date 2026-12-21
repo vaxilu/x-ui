@@ -1,6 +1,6 @@
 import { ThemeProvider } from 'next-themes'
 import { useTranslation } from 'react-i18next'
-import { RouterProvider } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 
 import { DirectionProvider } from '@/components/ui/direction'
 import { Toaster } from '@/components/ui/sonner'

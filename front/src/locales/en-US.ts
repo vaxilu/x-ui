@@ -489,6 +489,10 @@ export default {
     },
   },
   setting: {
+    tab: {
+      general: 'General',
+      template: 'Subscription templates',
+    },
     timezone: 'Time zone',
     timezoneHint: 'Used to determine traffic reset dates',
     timezoneEmpty: 'No matching time zones',
@@ -500,6 +504,15 @@ export default {
         'The panel will only be accessible over HTTPS, and you will need to sign in again. Nodes whose panel address is not covered by the certificate will go offline, and subscriptions using such an address will stop updating.',
       hostMismatch: 'The certificate does not cover the current address {{host}}. Your browser will warn that the connection is not secure.',
       confirm: 'Enable',
+    },
+    template: {
+      format: 'Subscription format',
+      reset: 'Restore default',
+      resetConfirm: 'The {{format}} template will be reset to its default content. Your changes will be lost.',
+      error: {
+        invalid: 'The template is invalid. Check its syntax',
+        tooLong: 'The template cannot exceed 64 KB',
+      },
     },
     error: {
       invalid: 'The time zone or certificate is not available',

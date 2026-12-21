@@ -56,6 +56,46 @@ func (s *SubscriptionController) respond(c *gin.Context) func(string, error) {
 	}
 }
 
+func (s *SubscriptionController) Templates(c *gin.Context) {
+	templates, err := s.subs.Templates()
+	if err != nil {
+		_ = c.Error(err)
+		view.Fail(c, http.StatusInternalServerError, "服务器错误")
+		return
+	}
+	view.OK(c, templates)
+}
+
+// UpdateTemplate 保存一种格式的模板，content 为空字符串时恢复默认
+func (s *SubscriptionController) UpdateTemplate(c *gin.Context) {
+	var in struct {
+		Content *string `json:"content" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			view.Fail(c, http.StatusRequestEntityTooLarge, service.ErrTemplateTooLong.Error())
+			return
+		}
+		view.Fail(c, http.StatusBadRequest, "请求格式不正确")
+		return
+	}
+	t, err := s.subs.SetTemplate(service.SubscriptionFormat(c.Param("format")), *in.Content)
+	switch {
+	case errors.Is(err, service.ErrTemplateFormat):
+		view.Fail(c, http.StatusNotFound, err.Error())
+	case errors.Is(err, service.ErrTemplateInvalid):
+		view.Fail(c, http.StatusBadRequest, service.ErrTemplateInvalid.Error())
+	case errors.Is(err, service.ErrTemplateTooLong):
+		view.Fail(c, http.StatusRequestEntityTooLarge, err.Error())
+	case err != nil:
+		_ = c.Error(err)
+		view.Fail(c, http.StatusInternalServerError, "服务器错误")
+	default:
+		view.OK(c, t)
+	}
+}
+
 // Content 输出订阅内容，供客户端凭令牌读取
 func (s *SubscriptionController) Content(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")

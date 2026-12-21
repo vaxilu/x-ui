@@ -3,51 +3,95 @@ package service
 import (
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"fmt"
+	"regexp"
 	"strings"
 
 	"x-ui/proxy"
 )
 
-// encodeSingBox 生成 sing-box 1.12 及以上版本的完整配置，内网地址直连，其余走代理。
-// sing-box 遇到未知字段会拒绝整份配置，只能使用 1.12 已有的字段
-func encodeSingBox(endpoints []*endpoint) ([]byte, error) {
-	names := make([]string, len(endpoints))
-	outbounds := []object{
-		{"type": "selector", "tag": proxyGroup, "outbounds": names},
-		{"type": "direct", "tag": "direct"},
-	}
-	for i, e := range endpoints {
-		names[i] = e.Name
-		outbounds = append(outbounds, e.singBox())
-	}
-	return json.MarshalIndent(object{
-		"dns": object{
-			"servers": []object{
-				{"type": "local", "tag": "local"},
-				{"type": "tls", "tag": "remote", "server": "1.1.1.1", "detour": proxyGroup},
-			},
-			"final": "remote",
-		},
-		"inbounds": []object{{
-			"type": "tun", "address": []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
-			"auto_route": true, "strict_route": true,
-		}},
-		"outbounds": outbounds,
-		"route": object{
-			"rules": []object{
-				{"action": "sniff"},
-				{"protocol": "dns", "action": "hijack-dns"},
-				{"ip_is_private": true, "outbound": "direct"},
-			},
-			"final": proxyGroup,
-			// 节点地址是域名时用系统 DNS 解析，否则要先连上节点才能解析节点自己的地址
-			"default_domain_resolver": "local",
-			"auto_detect_interface":   true,
-		},
-	}, "", "  ")
+// singBoxGroup 是模板里的一个出站，只列出填入节点需要的字段。
+// include、exclude 是模板的写法，不属于 sing-box 的配置
+type singBoxGroup struct {
+	Type      string   `json:"type"`
+	Outbounds []string `json:"outbounds"`
+	Include   string   `json:"include"`
+	Exclude   string   `json:"exclude"`
 }
 
-// singBox 返回 sing-box 的出站配置，客户端不支持时返回 nil
+// members 返回填入节点后的成员。include、exclude 可以写成 /正则/修饰符，不带斜杠时不区分大小写
+func (g *singBoxGroup) members(names []string) ([]string, error) {
+	var filter nodeFilter
+	for _, p := range []struct {
+		expr string
+		list *[]*regexp.Regexp
+	}{{g.Include, &filter.include}, {g.Exclude, &filter.exclude}} {
+		if p.expr == "" {
+			continue
+		}
+		m := delimitedPattern.FindStringSubmatch(p.expr)
+		if m == nil {
+			m = []string{"", p.expr, "i"}
+		}
+		re, err := filter.compile(m)
+		if err != nil {
+			return nil, err
+		}
+		*p.list = append(*p.list, re)
+	}
+	return filter.fill(g.Outbounds, names), nil
+}
+
+// fillSingBox 把节点填进 selector、urltest 出站，并追加到出站列表
+func (t *SubscriptionTemplate) fillSingBox(nodes []object, names []string) ([]byte, error) {
+	var typed struct {
+		Outbounds []singBoxGroup `json:"outbounds"`
+	}
+	if err := json.Unmarshal([]byte(t.Content), &typed); err != nil {
+		return nil, err
+	}
+	var cfg object
+	// 数字原样输出，转成 float64 会丢失精度
+	dec := json.NewDecoder(strings.NewReader(t.Content))
+	dec.UseNumber()
+	if err := dec.Decode(&cfg); err != nil {
+		return nil, err
+	}
+	if cfg == nil {
+		return nil, errors.New("最外层应为对象")
+	}
+	outbounds, _ := cfg["outbounds"].([]any)
+	// 解码到结构体时键名不区分大小写，Outbounds 会被当作 outbounds
+	if len(outbounds) != len(typed.Outbounds) {
+		return nil, errors.New("outbounds 重复")
+	}
+	for i, item := range outbounds {
+		out, ok := item.(object)
+		if !ok {
+			return nil, fmt.Errorf("第 %d 个出站应为对象", i+1)
+		}
+		g := typed.Outbounds[i]
+		if g.Type != "selector" && g.Type != "urltest" {
+			continue
+		}
+		members, err := g.members(names)
+		if err != nil {
+			return nil, err
+		}
+		out["outbounds"] = members
+		delete(out, "include")
+		delete(out, "exclude")
+	}
+	for _, n := range nodes {
+		outbounds = append(outbounds, n)
+	}
+	cfg["outbounds"] = outbounds
+	return json.MarshalIndent(cfg, "", "  ")
+}
+
+// singBox 返回 sing-box 的出站配置，客户端不支持时返回 nil。
+// sing-box 遇到未知字段会拒绝整份配置，只能使用 1.12 已有的字段
 func (e *endpoint) singBox() object {
 	out := object{"tag": e.Name, "server": e.Address, "server_port": e.Port}
 	switch e.Protocol {

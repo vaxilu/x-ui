@@ -478,6 +478,10 @@ export default {
     },
   },
   setting: {
+    tab: {
+      general: '通用',
+      template: '订阅模板',
+    },
     timezone: '时区',
     timezoneHint: '用于计算流量重置的日期',
     timezoneEmpty: '没有匹配的时区',
@@ -489,6 +493,15 @@ export default {
         '启用后只能通过 HTTPS 访问面板，需要重新登录。面板地址不在证书域名中的节点会离线，订阅会无法更新。',
       hostMismatch: '证书不包含当前访问的地址 {{host}}，浏览器会提示连接不安全。',
       confirm: '启用',
+    },
+    template: {
+      format: '订阅格式',
+      reset: '恢复默认',
+      resetConfirm: '{{format}} 模板会恢复为默认内容，已修改的内容会丢失。',
+      error: {
+        invalid: '模板内容有误，请检查语法',
+        tooLong: '模板不能超过 64 KB',
+      },
     },
     error: {
       invalid: '时区或证书不可用',

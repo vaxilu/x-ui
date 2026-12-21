@@ -195,7 +195,11 @@ func TestClientConfigs(t *testing.T) {
 	endpoints := []*endpoint{vless, trojan}
 
 	for _, stash := range []bool{false, true} {
-		body, err := encodeClash(endpoints, stash)
+		format := FormatClash
+		if stash {
+			format = FormatStash
+		}
+		body, err := (&SubscriptionTemplate{Format: format, Content: clashTemplate}).encode(endpoints)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,7 +217,7 @@ func TestClientConfigs(t *testing.T) {
 		if err := yaml.Unmarshal(body, &cfg); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(cfg.Groups[0].Proxies, []string{vless.Name, trojan.Name}) || cfg.Rules[len(cfg.Rules)-1] != "MATCH,"+cfg.Groups[0].Name {
+		if !slices.Equal(cfg.Groups[1].Proxies, []string{vless.Name, trojan.Name}) || cfg.Rules[len(cfg.Rules)-1] != "MATCH,"+cfg.Groups[0].Name {
 			t.Errorf("分组和规则: %+v %v", cfg.Groups, cfg.Rules)
 		}
 		opts := cfg.Proxies[0]["reality-opts"].(map[string]any)
@@ -230,7 +234,7 @@ func TestClientConfigs(t *testing.T) {
 		}
 	}
 
-	body, err := encodeSingBox(endpoints)
+	body, err := (&SubscriptionTemplate{Format: FormatSingBox, Content: singBoxTemplate}).encode(endpoints)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,8 +251,8 @@ func TestClientConfigs(t *testing.T) {
 	if err := json.Unmarshal(body, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	if o := cfg.Outbounds; len(o) != 4 || !slices.Equal(o[0].Outbounds, []string{o[2].Tag, o[3].Tag}) || o[3].TLS.ALPN != nil ||
-		strings.Join(o[3].TLS.Certificate, "\n") != strings.TrimSpace(certPEM) {
+	if o := cfg.Outbounds; len(o) != 5 || !slices.Equal(o[1].Outbounds, []string{o[3].Tag, o[4].Tag}) || o[4].TLS.ALPN != nil ||
+		strings.Join(o[4].TLS.Certificate, "\n") != strings.TrimSpace(certPEM) {
 		t.Errorf("sing-box 出站: %+v", o)
 	}
 }
