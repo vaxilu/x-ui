@@ -23,7 +23,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label={username} className="max-md:size-9 max-md:p-0">
+        <Button variant="ghost" aria-label={username} className="h-11 max-md:size-11 max-md:p-0">
           <Avatar className="size-7">
             <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initial}</AvatarFallback>
           </Avatar>

@@ -33,7 +33,7 @@ export function ThemeSelect() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t('theme.change')} title={t('theme.change')}>
+        <Button variant="ghost" size="icon" className="size-11" aria-label={t('theme.change')} title={t('theme.change')}>
           <ThemeIcon mode={mode} />
         </Button>
       </DropdownMenuTrigger>

@@ -158,7 +158,7 @@ export default function DnsAccountsPage() {
       <>
         <div className="flex justify-end">{addButton}</div>
         {wide ? (
-          <div className="rounded-md border">
+          <div>
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow>

@@ -50,15 +50,15 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="h-14 flex-row items-center gap-2.5 px-4">
+      <SidebarHeader className="h-16 flex-row items-center gap-3 border-b px-6">
         <img src="/logo.svg" width={28} height={28} alt="" />
-        <span className="text-lg font-bold">x-ui</span>
+        <span className="text-xl font-bold tracking-tight">x-ui</span>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-1 px-1 py-2">
         {SECTIONS.map((section) => (
           <Collapsible key={section.label} defaultOpen className="group/collapsible">
             <SidebarGroup>
-              <SidebarGroupLabel asChild>
+              <SidebarGroupLabel asChild className="h-11 px-3 font-semibold text-muted-foreground hover:bg-sidebar-accent">
                 <CollapsibleTrigger>
                   {t(section.label as 'nav.nodes')}
                   <ChevronDown className="ms-auto transition-transform group-data-[state=closed]/collapsible:-rotate-90 rtl:group-data-[state=closed]/collapsible:rotate-90" />
@@ -74,7 +74,7 @@ export function AppSidebar() {
                             <SidebarMenuButton
                               asChild
                               isActive={isActive}
-                              className="data-[active=true]:bg-primary/10 data-[active=true]:text-primary"
+                              className="h-11 gap-3 rounded-lg px-3 data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary"
                             >
                               <span>
                                 <item.icon />

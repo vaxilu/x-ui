@@ -18,7 +18,7 @@ export function LocaleSelect() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" aria-label={t('locale.change')} title={t('locale.change')} className="max-md:size-9">
+        <Button variant="ghost" aria-label={t('locale.change')} title={t('locale.change')} className="h-11 max-md:size-11">
           <Languages />
           <span className="max-md:hidden">{current?.label}</span>
         </Button>

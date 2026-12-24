@@ -612,7 +612,7 @@ export default function UsersPage() {
       </div>
 
       {wide ? (
-        <div className="relative rounded-md border">
+        <div className="relative">
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>

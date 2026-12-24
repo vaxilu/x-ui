@@ -383,7 +383,7 @@ export default function NodesPage() {
     }
     if (wide) {
       return (
-        <div className="rounded-md border">
+        <div>
           <Table className="table-fixed">
             <colgroup>
               <col className="w-[15%]" />

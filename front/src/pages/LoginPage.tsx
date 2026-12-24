@@ -73,15 +73,26 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted/40 px-4 pt-3 pb-6 md:px-6">
+    <div className="relative isolate flex min-h-svh flex-col bg-linear-to-br from-primary/10 via-background to-primary/5 px-4 pt-3 pb-6 md:px-6">
+      <svg aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="none"
+        className="absolute inset-0 -z-10 size-full text-primary/15">
+        {Array.from({ length: 32 }, (_, i) => (
+          <path
+            key={i}
+            d={`M0 ${300 + i * 15} C480 ${180 + i * 24} 960 ${1150 - i * 22} 1440 ${520 - i * 10}`}
+            fill="none"
+            stroke="currentColor"
+          />
+        ))}
+      </svg>
       <header className="flex justify-end gap-1">
         <ThemeSelect />
         <LocaleSelect />
       </header>
       <main className="flex flex-1 items-center justify-center py-6">
-        <Card className="w-full max-w-sm max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-          <CardHeader className="flex flex-col items-center gap-3">
-            <img src="/logo.svg" width={44} height={44} alt="" />
+        <Card className="w-full max-w-sm rounded-2xl shadow-xl shadow-primary/5 sm:px-2 sm:py-8 dark:shadow-black/20">
+          <CardHeader className="flex items-center justify-center gap-3">
+            <img src="/logo.svg" width={36} height={36} alt="" />
             <h1 dir="ltr" className="text-2xl font-bold tracking-tight">
               x-ui
             </h1>
@@ -91,7 +102,7 @@ export default function LoginPage() {
               <FieldGroup>
                 <Field data-invalid={!!errors.username}>
                   <FieldLabel htmlFor="login-username">{t('login.username')}</FieldLabel>
-                  <InputGroup className="h-10">
+                  <InputGroup className="h-11">
                     <InputGroupAddon>
                       <User />
                     </InputGroupAddon>
@@ -111,7 +122,7 @@ export default function LoginPage() {
                 </Field>
                 <Field data-invalid={!!errors.password}>
                   <FieldLabel htmlFor="login-password">{t('login.password')}</FieldLabel>
-                  <InputGroup className="h-10">
+                  <InputGroup className="h-11">
                     <InputGroupAddon>
                       <Lock />
                     </InputGroupAddon>
@@ -128,7 +139,7 @@ export default function LoginPage() {
                   </InputGroup>
                   <FieldError>{errors.password}</FieldError>
                 </Field>
-                <Button type="submit" size="lg" disabled={loading}>
+                <Button type="submit" size="lg" className="h-11 font-semibold" disabled={loading}>
                   {loading && <Spinner />}
                   {t('login.submit')}
                 </Button>

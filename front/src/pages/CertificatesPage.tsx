@@ -316,7 +316,7 @@ export default function CertificatesPage() {
         </div>
 
         {wide ? (
-          <div className="rounded-md border">
+          <div>
             <Table className="table-fixed tabular-nums">
               <TableHeader>
                 <TableRow>
