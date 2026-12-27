@@ -488,6 +488,12 @@ export default {
       inUse: 'This DNS account is used by a certificate and cannot be deleted',
     },
   },
+  subscriptionName: {
+    label: 'Subscription name',
+    inherit: 'Use subscription settings',
+    global: 'Use global settings',
+    invalid: 'Use up to 128 characters without control characters, slashes or backslashes.',
+  },
   setting: {
     tab: {
       general: 'General',

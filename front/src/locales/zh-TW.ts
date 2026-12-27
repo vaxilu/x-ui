@@ -479,6 +479,12 @@ export default {
       inUse: 'DNS 帳號正在被憑證使用，無法刪除',
     },
   },
+  subscriptionName: {
+    label: '訂閱名稱',
+    inherit: '沿用訂閱設定',
+    global: '沿用全域設定',
+    invalid: '訂閱名稱最多 128 個字元，不可包含控制字元、斜線或反斜線',
+  },
   setting: {
     tab: {
       general: '一般',

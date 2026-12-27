@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { ApiError } from '@/api/client'
 import type { GroupItem } from '@/api/group'
 import { PlanApi, TRAFFIC_RESETS, type PlanItem, type TrafficReset } from '@/api/plan'
+import { SubscriptionName } from '@/api/setting'
+import { SubscriptionNameField } from '@/components/SubscriptionNameField'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -49,6 +51,7 @@ export function PlanFormModal({
   const { t } = useTranslation()
 
   const [name, setName] = useState(plan?.name ?? '')
+  const [subscriptionName, setSubscriptionName] = useState(plan?.subscription_name ?? '')
   const [remark, setRemark] = useState(plan?.remark ?? '')
   const [groupIds, setGroupIds] = useState<number[]>(plan?.group_ids ?? [])
   // 数值输入框的原始内容，空串表示不限
@@ -76,11 +79,12 @@ export function PlanFormModal({
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (loading || !validateName(name)) {
+    if (loading || !validateName(name) || !SubscriptionName.valid(subscriptionName)) {
       return
     }
     const input = {
       name: name.trim(),
+      subscription_name: subscriptionName.trim(),
       remark: remark.trim(),
       group_ids: groupIds,
       traffic_limit: Math.round(Number(clampNumber(trafficGb, 1000000, 2)) * GB),
@@ -129,6 +133,12 @@ export function PlanFormModal({
               />
               <FieldError>{nameError}</FieldError>
             </Field>
+            <SubscriptionNameField
+              value={subscriptionName}
+              onChange={setSubscriptionName}
+              placeholder={t('subscriptionName.inherit')}
+              disabled={loading}
+            />
             <Field>
               <FieldLabel htmlFor="plan-remark">{t('plan.form.remark')}</FieldLabel>
               <Input id="plan-remark" value={remark} maxLength={255} onChange={(e) => setRemark(e.target.value)} />

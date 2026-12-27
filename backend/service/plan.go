@@ -28,8 +28,9 @@ const (
 
 // PlanInput 是创建和修改套餐时可填写的字段
 type PlanInput struct {
-	Name   string `json:"name"`
-	Remark string `json:"remark"`
+	Name             string  `json:"name"`
+	SubscriptionName *string `json:"subscription_name"`
+	Remark           string  `json:"remark"`
 	// 修改时整体替换
 	GroupIDs     []uint `json:"group_ids"`
 	TrafficLimit int64  `json:"traffic_limit"`
@@ -47,6 +48,13 @@ func (in PlanInput) normalize() (PlanInput, error) {
 	if out.Name == "" || utf8.RuneCountInString(out.Name) > nodeFieldMaxLen || utf8.RuneCountInString(out.Remark) > nodeFieldMaxLen ||
 		out.TrafficLimit < 0 || !out.TrafficReset.Valid() || out.SpeedLimit > planSpeedLimitMax || out.DeviceLimit > planDeviceLimitMax {
 		return out, ErrPlanInvalid
+	}
+	if in.SubscriptionName != nil {
+		name, err := SubscriptionName(*in.SubscriptionName).normalize()
+		if err != nil {
+			return out, err
+		}
+		out.SubscriptionName = &name
 	}
 	return out, nil
 }
@@ -183,6 +191,9 @@ func (s *PlanService) Delete(id uint) error {
 }
 
 func (in PlanInput) apply(p *model.Plan) {
+	if in.SubscriptionName != nil {
+		p.SubscriptionName = *in.SubscriptionName
+	}
 	p.Name, p.Remark = in.Name, in.Remark
 	p.TrafficLimit, p.TrafficReset, p.SpeedLimit, p.DeviceLimit = in.TrafficLimit, in.TrafficReset, in.SpeedLimit, in.DeviceLimit
 }

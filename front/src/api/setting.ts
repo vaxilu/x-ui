@@ -5,6 +5,13 @@ export interface Settings {
   timezone: string
   // 面板 HTTPS 使用的证书，0 表示不启用
   certificate_id: number
+  subscription_name: string
+}
+
+export class SubscriptionName {
+  static valid(name: string): boolean {
+    return [...name.trim()].length <= 128 && !/[\p{Cc}\p{Zl}\p{Zp}/\\]/u.test(name)
+  }
 }
 
 export class SettingApi {
@@ -39,6 +46,7 @@ export type TemplateFormat = 'clash' | 'stash' | 'sing-box'
 export interface SubscriptionTemplate {
   format: TemplateFormat
   content: string
+  subscription_name: string
 }
 
 export class SubscriptionTemplateApi {
@@ -47,8 +55,8 @@ export class SubscriptionTemplateApi {
   }
 
   // content 为空时恢复默认模板；返回正在使用的模板
-  static update({ format, content }: SubscriptionTemplate): Promise<SubscriptionTemplate> {
-    return api.put<SubscriptionTemplate>(`/subscription-templates/${format}`, { content })
+  static update(format: TemplateFormat, content: string, subscriptionName?: string): Promise<SubscriptionTemplate> {
+    return api.put<SubscriptionTemplate>(`/subscription-templates/${format}`, { content, subscription_name: subscriptionName })
   }
 
   // 同 SettingApi.errorKey

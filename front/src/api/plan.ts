@@ -6,6 +6,7 @@ export const TRAFFIC_RESETS: TrafficReset[] = ['never', 'month_start', 'user_day
 
 export interface PlanInput {
   name: string
+  subscription_name: string
   remark: string
   group_ids: number[]
   // 每个用户的总流量，字节，0 不限

@@ -20,15 +20,16 @@ func NewPlanController(plans *service.PlanService) *PlanController {
 }
 
 type planView struct {
-	ID           uint               `json:"id"`
-	Name         string             `json:"name"`
-	Remark       string             `json:"remark"`
-	GroupIDs     []uint             `json:"group_ids"`
-	TrafficLimit int64              `json:"traffic_limit"`
-	TrafficReset model.TrafficReset `json:"traffic_reset"`
-	SpeedLimit   uint               `json:"speed_limit"`
-	DeviceLimit  uint               `json:"device_limit"`
-	UserCount    int64              `json:"user_count"`
+	ID               uint               `json:"id"`
+	Name             string             `json:"name"`
+	SubscriptionName string             `json:"subscription_name"`
+	Remark           string             `json:"remark"`
+	GroupIDs         []uint             `json:"group_ids"`
+	TrafficLimit     int64              `json:"traffic_limit"`
+	TrafficReset     model.TrafficReset `json:"traffic_reset"`
+	SpeedLimit       uint               `json:"speed_limit"`
+	DeviceLimit      uint               `json:"device_limit"`
+	UserCount        int64              `json:"user_count"`
 }
 
 func (p *PlanController) view(r *service.PlanRecord) planView {
@@ -37,7 +38,7 @@ func (p *PlanController) view(r *service.PlanRecord) planView {
 		groups = []uint{}
 	}
 	return planView{
-		ID: r.ID, Name: r.Name, Remark: r.Remark, GroupIDs: groups,
+		ID: r.ID, Name: r.Name, SubscriptionName: r.SubscriptionName, Remark: r.Remark, GroupIDs: groups,
 		TrafficLimit: r.TrafficLimit, TrafficReset: r.TrafficReset, SpeedLimit: r.SpeedLimit, DeviceLimit: r.DeviceLimit, UserCount: r.UserCount,
 	}
 }
@@ -105,7 +106,7 @@ func (p *PlanController) fail(c *gin.Context, err error) {
 		view.Fail(c, http.StatusNotFound, err.Error())
 	case errors.Is(err, service.ErrPlanNameExists), errors.Is(err, service.ErrPlanInUse):
 		view.Fail(c, http.StatusConflict, err.Error())
-	case errors.Is(err, service.ErrPlanInvalid), errors.Is(err, service.ErrPlanGroupMissing):
+	case errors.Is(err, service.ErrSubscriptionNameInvalid), errors.Is(err, service.ErrPlanInvalid), errors.Is(err, service.ErrPlanGroupMissing):
 		view.Fail(c, http.StatusBadRequest, err.Error())
 	default:
 		_ = c.Error(err)

@@ -73,7 +73,7 @@ func TestWebCertificate(t *testing.T) {
 	if err := update(a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := settings.Get(); err != nil || got != (Settings{Timezone: "UTC", CertificateID: a.ID}) {
+	if got, err := settings.Get(); err != nil || got.Timezone != "UTC" || got.CertificateID != a.ID {
 		t.Fatalf("设置 %+v %v", got, err)
 	}
 	expect("启用后立即生效", "a.example.com")

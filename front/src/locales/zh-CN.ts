@@ -477,6 +477,12 @@ export default {
       inUse: 'DNS 账号正在被证书使用，无法删除',
     },
   },
+  subscriptionName: {
+    label: '订阅名称',
+    inherit: '跟随订阅设置',
+    global: '跟随全局设置',
+    invalid: '订阅名称最多 128 个字符，不能包含控制字符、正斜杠或反斜杠',
+  },
   setting: {
     tab: {
       general: '通用',

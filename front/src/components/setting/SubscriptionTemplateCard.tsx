@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { SubscriptionTemplateApi, type SubscriptionTemplate, type TemplateFormat } from '@/api/setting'
+import { SubscriptionName, SubscriptionTemplateApi, type SubscriptionTemplate, type TemplateFormat } from '@/api/setting'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { SubscriptionNameField } from '@/components/SubscriptionNameField'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { FieldGroup } from '@/components/ui/field'
@@ -21,16 +22,19 @@ export function SubscriptionTemplateCard({ templates }: { templates: Subscriptio
   const [saving, setSaving] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  const content = drafts.find((d) => d.format === format)?.content ?? ''
+  const draft = drafts.find((d) => d.format === format)!
 
   function edit(template: SubscriptionTemplate) {
     setDrafts((all) => all.map((d) => (d.format === template.format ? template : d)))
   }
 
-  async function save(content: string) {
+  async function save(reset = false) {
     setSaving(true)
     try {
-      edit(await SubscriptionTemplateApi.update({ format, content }))
+      const saved = reset
+        ? await SubscriptionTemplateApi.update(format, '')
+        : await SubscriptionTemplateApi.update(format, draft.content, draft.subscription_name.trim())
+      edit(reset ? { ...draft, content: saved.content } : saved)
       toast.success(t('common.saved'))
     } catch (err) {
       const key = SubscriptionTemplateApi.errorKey(err)
@@ -44,8 +48,8 @@ export function SubscriptionTemplateCard({ templates }: { templates: Subscriptio
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!saving) {
-      void save(content)
+    if (!saving && SubscriptionName.valid(draft.subscription_name)) {
+      void save()
     }
   }
 
@@ -68,11 +72,18 @@ export function SubscriptionTemplateCard({ templates }: { templates: Subscriptio
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
+            <SubscriptionNameField
+              key={format}
+              value={draft.subscription_name}
+              onChange={(subscription_name) => edit({ ...draft, subscription_name })}
+              placeholder={t('subscriptionName.global')}
+              disabled={saving}
+            />
             <Textarea
               // 切换格式后从头显示，撤销记录也不混在一起
-              key={format}
+              key={`content-${format}`}
               dir="ltr"
-              value={content}
+              value={draft.content}
               disabled={saving}
               wrap="off"
               autoCapitalize="off"
@@ -80,7 +91,7 @@ export function SubscriptionTemplateCard({ templates }: { templates: Subscriptio
               spellCheck={false}
               aria-label={`${t('setting.tab.template')} ${FORMAT_NAMES[format]}`}
               className="h-[60vh] min-h-60 resize-y field-sizing-fixed font-mono md:text-[13px]"
-              onChange={(e) => edit({ format, content: e.target.value })}
+              onChange={(e) => edit({ ...draft, content: e.target.value })}
             />
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={saving} className="max-md:h-11 max-md:flex-1">
@@ -105,7 +116,7 @@ export function SubscriptionTemplateCard({ templates }: { templates: Subscriptio
           title={t('setting.template.reset')}
           description={t('setting.template.resetConfirm', { format: FORMAT_NAMES[format] })}
           confirmText={t('setting.template.reset')}
-          onConfirm={() => save('')}
+          onConfirm={() => save(true)}
         />
       </CardContent>
     </Card>

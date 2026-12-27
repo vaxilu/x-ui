@@ -68,9 +68,14 @@ func (s *SubscriptionService) Reset(userID uint) (string, error) {
 	return r.SubToken, nil
 }
 
+type SubscriptionInfo struct {
+	*UserRecord
+	Name string
+}
+
 // Content 按令牌生成订阅内容。用户不可用或没有可输出的入站时返回 ErrSubscriptionUnavailable，
 // 不返回空内容：客户端收到错误会保留已有配置，收到空列表则可能清空节点
-func (s *SubscriptionService) Content(token string, format SubscriptionFormat) ([]byte, *UserRecord, error) {
+func (s *SubscriptionService) Content(token string, format SubscriptionFormat) ([]byte, *SubscriptionInfo, error) {
 	if token == "" {
 		return nil, nil, ErrSubscriptionNotFound
 	}
@@ -102,27 +107,33 @@ func (s *SubscriptionService) Content(token string, format SubscriptionFormat) (
 	if len(endpoints) == 0 {
 		return nil, nil, ErrSubscriptionUnavailable
 	}
-	body, err := s.encode(format, endpoints)
-	return body, record, err
-}
-
-func (s *SubscriptionService) encode(format SubscriptionFormat, endpoints []*endpoint) ([]byte, error) {
-	switch format {
-	case FormatLinks:
+	info := &SubscriptionInfo{UserRecord: record, Name: record.Plan.SubscriptionName}
+	if format == FormatLinks {
+		if info.Name == "" {
+			if err := s.readName(s.db, subscriptionNameKey, &info.Name); err != nil {
+				return nil, nil, err
+			}
+		}
 		links := make([]string, len(endpoints))
 		for i, e := range endpoints {
 			links[i] = e.link()
 		}
-		return []byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(links, "\n")))), nil
-	case FormatClash, FormatStash, FormatSingBox:
-		t, err := s.template(format)
-		if err != nil {
-			return nil, err
-		}
-		return t.encode(endpoints)
-	default:
-		return nil, fmt.Errorf("未知的订阅格式: %s", format)
+		return []byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(links, "\n")))), info, nil
 	}
+	t, err := newSubscriptionTemplate(format)
+	if err != nil {
+		return nil, nil, err
+	}
+	info.Name, err = t.load(s.db, info.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	body, err := t.encode(endpoints)
+	return body, info, err
+}
+
+func (s *SubscriptionService) readName(db *gorm.DB, key string, name *string) error {
+	return db.Model(&model.Setting{}).Where(&model.Setting{Key: key}).Pluck("value", name).Error
 }
 
 // endpoints 返回用户可用的入站，按节点 ID、入站 ID 升序；不含只监听本机的和证书尚未签发的

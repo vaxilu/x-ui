@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"x-ui/backend/model"
@@ -35,8 +37,9 @@ var (
 
 // SubscriptionTemplate 是一种订阅格式的模板，生成订阅时把用户的节点填进去
 type SubscriptionTemplate struct {
-	Format  SubscriptionFormat `json:"format"`
-	Content string             `json:"content"`
+	Format           SubscriptionFormat `json:"format"`
+	Content          string             `json:"content"`
+	SubscriptionName string             `json:"subscription_name"`
 }
 
 func newSubscriptionTemplate(f SubscriptionFormat) (*SubscriptionTemplate, error) {
@@ -124,8 +127,11 @@ func (f nodeFilter) fill(members, names []string) []string {
 func (s *SubscriptionService) Templates() ([]*SubscriptionTemplate, error) {
 	var templates []*SubscriptionTemplate
 	for _, f := range []SubscriptionFormat{FormatClash, FormatStash, FormatSingBox} {
-		t, err := s.template(f)
+		t, err := newSubscriptionTemplate(f)
 		if err != nil {
+			return nil, err
+		}
+		if _, err := t.load(s.db, ""); err != nil {
 			return nil, err
 		}
 		templates = append(templates, t)
@@ -133,38 +139,72 @@ func (s *SubscriptionService) Templates() ([]*SubscriptionTemplate, error) {
 	return templates, nil
 }
 
-// template 返回保存过的模板，没有保存过时返回默认模板
-func (s *SubscriptionService) template(f SubscriptionFormat) (*SubscriptionTemplate, error) {
-	t, err := newSubscriptionTemplate(f)
-	if err != nil {
-		return nil, err
+func (t *SubscriptionTemplate) nameKey() string {
+	return subscriptionNameKey + "_" + string(t.Format)
+}
+
+// load 一次读取模板和所需的名称，返回客户端使用的名称，模板字段只保留显式配置。
+func (t *SubscriptionTemplate) load(db *gorm.DB, planName string) (string, error) {
+	keys := []string{t.settingKey()}
+	if planName == "" {
+		keys = append(keys, t.nameKey(), subscriptionNameKey)
 	}
 	var rows []model.Setting
-	if err := s.db.Where(&model.Setting{Key: t.settingKey()}).Find(&rows).Error; err != nil {
-		return nil, err
+	if err := db.Find(&rows, keys).Error; err != nil {
+		return "", err
 	}
+	var global string
 	for _, row := range rows {
-		t.Content = row.Value
+		switch row.Key {
+		case t.settingKey():
+			t.Content = row.Value
+		case t.nameKey():
+			t.SubscriptionName = row.Value
+		case subscriptionNameKey:
+			global = row.Value
+		}
 	}
-	return t, nil
+	return cmp.Or(planName, t.SubscriptionName, global), nil
 }
 
 // SetTemplate 保存模板并返回正在使用的模板，内容为空时恢复默认
-func (s *SubscriptionService) SetTemplate(f SubscriptionFormat, content string) (*SubscriptionTemplate, error) {
+func (s *SubscriptionService) SetTemplate(f SubscriptionFormat, content string, name *SubscriptionName) (*SubscriptionTemplate, error) {
 	t, err := newSubscriptionTemplate(f)
 	if err != nil {
 		return nil, err
 	}
+	if name != nil {
+		t.SubscriptionName, err = name.normalize()
+		if err != nil {
+			return nil, err
+		}
+	}
 	if strings.TrimSpace(content) == "" || content == t.Content {
-		return t, s.db.Delete(&model.Setting{Key: t.settingKey()}).Error
+		content = ""
+	} else {
+		if len(content) > templateMaxLen {
+			return nil, ErrTemplateTooLong
+		}
+		t.Content = content
+		if _, err := t.encode(nil); err != nil {
+			return nil, err
+		}
 	}
-	if len(content) > templateMaxLen {
-		return nil, ErrTemplateTooLong
-	}
-	t.Content = content
-	if _, err := t.encode(nil); err != nil {
-		return nil, err
-	}
-	row := model.Setting{Key: t.settingKey(), Value: content}
-	return t, s.db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		save := func(key, value string) error {
+			row := model.Setting{Key: key, Value: value}
+			if value == "" {
+				return tx.Delete(&row).Error
+			}
+			return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
+		}
+		if err := save(t.settingKey(), content); err != nil {
+			return err
+		}
+		if name == nil {
+			return s.readName(tx, t.nameKey(), &t.SubscriptionName)
+		}
+		return save(t.nameKey(), t.SubscriptionName)
+	})
+	return t, err
 }

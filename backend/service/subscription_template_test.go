@@ -148,23 +148,23 @@ func TestSetTemplate(t *testing.T) {
 			`{"outbounds":[{},{}],"Outbounds":[{}]}`, `{"outbounds":[{"type":"selector","include":"("}]}`},
 	} {
 		for _, content := range contents {
-			if _, err := f.subs.SetTemplate(format, content); !errors.Is(err, ErrTemplateInvalid) {
+			if _, err := f.subs.SetTemplate(format, content, nil); !errors.Is(err, ErrTemplateInvalid) {
 				t.Errorf("%s %q: 期望 ErrTemplateInvalid，得到 %v", format, content, err)
 			}
 		}
 	}
-	if _, err := f.subs.SetTemplate(FormatLinks, "a: 1"); !errors.Is(err, ErrTemplateFormat) {
+	if _, err := f.subs.SetTemplate(FormatLinks, "a: 1", nil); !errors.Is(err, ErrTemplateFormat) {
 		t.Errorf("通用格式没有模板: %v", err)
 	}
 	long := "a: " + strings.Repeat("x", templateMaxLen)
-	if _, err := f.subs.SetTemplate(FormatClash, long); !errors.Is(err, ErrTemplateTooLong) {
+	if _, err := f.subs.SetTemplate(FormatClash, long, nil); !errors.Is(err, ErrTemplateTooLong) {
 		t.Errorf("超长: %v", err)
 	}
-	if _, err := f.subs.SetTemplate(FormatClash, long[:templateMaxLen]); err != nil {
+	if _, err := f.subs.SetTemplate(FormatClash, long[:templateMaxLen], nil); err != nil {
 		t.Errorf("刚好达到上限: %v", err)
 	}
 
-	if _, err := f.subs.SetTemplate(FormatClash, "mode: global"); err != nil {
+	if _, err := f.subs.SetTemplate(FormatClash, "mode: global", nil); err != nil {
 		t.Fatal(err)
 	}
 	for format, want := range map[SubscriptionFormat]bool{FormatClash: true, FormatStash: false} {
@@ -173,7 +173,7 @@ func TestSetTemplate(t *testing.T) {
 			t.Errorf("%s: %v\n%s", format, err, body)
 		}
 	}
-	got, err := f.subs.SetTemplate(FormatClash, " \n")
+	got, err := f.subs.SetTemplate(FormatClash, " \n", nil)
 	if err != nil || got.Content != clashTemplate {
 		t.Errorf("空内容应恢复默认模板: %+v %v", got, err)
 	}

@@ -1,9 +1,11 @@
 package controller
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log"
+	"mime"
 	"net/http"
 	"strings"
 
@@ -69,7 +71,8 @@ func (s *SubscriptionController) Templates(c *gin.Context) {
 // UpdateTemplate 保存一种格式的模板，content 为空字符串时恢复默认
 func (s *SubscriptionController) UpdateTemplate(c *gin.Context) {
 	var in struct {
-		Content *string `json:"content" binding:"required"`
+		SubscriptionName *service.SubscriptionName `json:"subscription_name"`
+		Content          *string                   `json:"content" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -80,10 +83,12 @@ func (s *SubscriptionController) UpdateTemplate(c *gin.Context) {
 		view.Fail(c, http.StatusBadRequest, "请求格式不正确")
 		return
 	}
-	t, err := s.subs.SetTemplate(service.SubscriptionFormat(c.Param("format")), *in.Content)
+	t, err := s.subs.SetTemplate(service.SubscriptionFormat(c.Param("format")), *in.Content, in.SubscriptionName)
 	switch {
 	case errors.Is(err, service.ErrTemplateFormat):
 		view.Fail(c, http.StatusNotFound, err.Error())
+	case errors.Is(err, service.ErrSubscriptionNameInvalid):
+		view.Fail(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, service.ErrTemplateInvalid):
 		view.Fail(c, http.StatusBadRequest, service.ErrTemplateInvalid.Error())
 	case errors.Is(err, service.ErrTemplateTooLong):
@@ -104,7 +109,7 @@ func (s *SubscriptionController) Content(c *gin.Context) {
 		view.Fail(c, http.StatusBadRequest, "不支持的订阅格式")
 		return
 	}
-	body, user, err := s.subs.Content(c.Param("token"), format)
+	body, info, err := s.subs.Content(c.Param("token"), format)
 	switch {
 	case errors.Is(err, service.ErrSubscriptionNotFound):
 		view.Fail(c, http.StatusNotFound, err.Error())
@@ -118,17 +123,18 @@ func (s *SubscriptionController) Content(c *gin.Context) {
 		view.Fail(c, http.StatusInternalServerError, "服务器错误")
 		return
 	}
-	usage := fmt.Sprintf("upload=%d; download=%d", user.TrafficUp, user.TrafficDown)
-	if user.Plan.TrafficLimit > 0 {
-		usage += fmt.Sprintf("; total=%d", user.Plan.TrafficLimit)
+	usage := fmt.Sprintf("upload=%d; download=%d", info.TrafficUp, info.TrafficDown)
+	if info.Plan.TrafficLimit > 0 {
+		usage += fmt.Sprintf("; total=%d", info.Plan.TrafficLimit)
 	}
-	if user.ExpireAt != nil {
-		usage += fmt.Sprintf("; expire=%d", user.ExpireAt.Unix())
+	if info.ExpireAt != nil {
+		usage += fmt.Sprintf("; expire=%d", info.ExpireAt.Unix())
 	}
 	c.Header("Subscription-Userinfo", usage)
 	c.Header("Profile-Update-Interval", "12")
-	c.Header("Content-Disposition", `attachment; filename="x-ui"`)
-	c.Data(http.StatusOK, s.contentType(format), body)
+	contentType, ext := s.contentType(format)
+	s.setName(c, info.Name, ext)
+	c.Data(http.StatusOK, contentType, body)
 }
 
 // format 优先取 format 参数，没有时按 User-Agent 判断
@@ -151,15 +157,33 @@ func (s *SubscriptionController) format(c *gin.Context) (service.SubscriptionFor
 	}
 }
 
-func (s *SubscriptionController) contentType(f service.SubscriptionFormat) string {
+func (s *SubscriptionController) contentType(f service.SubscriptionFormat) (string, string) {
 	switch f {
 	case service.FormatClash, service.FormatStash:
-		return "text/yaml; charset=utf-8"
+		return "text/yaml; charset=utf-8", ".yaml"
 	case service.FormatSingBox:
-		return "application/json; charset=utf-8"
+		return "application/json; charset=utf-8", ".json"
 	case service.FormatLinks:
-		return "text/plain; charset=utf-8"
+		return "text/plain; charset=utf-8", ".txt"
 	default:
 		panic("未知的订阅格式: " + string(f))
 	}
+}
+
+func (s *SubscriptionController) setName(c *gin.Context, name, ext string) {
+	if name == "" {
+		name = "x-ui"
+		ext = ""
+	}
+	title := name
+	filename := name + ext
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": filename})
+	if encoded, ok := strings.CutPrefix(disposition, "attachment; filename*="); ok {
+		title = "base64:" + base64.StdEncoding.EncodeToString([]byte(name))
+		disposition = `attachment; filename="x-ui` + ext + `"; filename*=` + encoded
+	} else {
+		disposition = fmt.Sprintf("attachment; filename=%q", filename)
+	}
+	c.Header("Profile-Title", title)
+	c.Header("Content-Disposition", disposition)
 }

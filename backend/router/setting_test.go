@@ -22,8 +22,37 @@ func TestSettings(t *testing.T) {
 	if w := do(r, "PUT", "/api/settings", `{"timezone":"Asia/Shanghai","jwt_secret":"x"}`, h); w.Code != http.StatusOK {
 		t.Fatalf("保存: %d %s", w.Code, w.Body)
 	}
-	if w := do(r, "GET", "/api/settings", "", h); w.Body.String() != `{"data":{"timezone":"Asia/Shanghai","certificate_id":0}}` {
+	if w := do(r, "GET", "/api/settings", "", h); w.Body.String() != `{"data":{"timezone":"Asia/Shanghai","certificate_id":0,"subscription_name":""}}` {
 		t.Errorf("只应返回可修改的设置: %s", w.Body)
+	}
+}
+
+func TestSubscriptionNames(t *testing.T) {
+	r, password := newTestRouter(t)
+	h := login(t, r, password)
+	name := strings.Repeat("🌍", 128)
+	plan := decode[planResp](t, do(r, "POST", "/api/plans", `{"name":"p"}`, h).Body.Bytes())
+	for path, fields := range map[string]string{
+		"/api/settings":                     `{"timezone":"UTC"`,
+		"/api/plans/" + itoa(plan.ID):       `{"name":"p"`,
+		"/api/subscription-templates/clash": `{"content":""`,
+	} {
+		for _, bad := range []string{name + "a", `x\r\ny`, `x\t`, `x/y`, `x\\y`} {
+			if w := do(r, "PUT", path, fields+`,"subscription_name":"`+bad+`"}`, h); w.Code != http.StatusBadRequest {
+				t.Errorf("%s 接受非法订阅名称 %q: %d", path, bad, w.Code)
+			}
+		}
+		for _, tc := range []struct{ extra, want string }{
+			{`,"subscription_name":" ` + name + ` "`, name},
+			{"", name},
+			{`,"subscription_name":""`, ""},
+			{"", ""},
+		} {
+			w := do(r, "PUT", path, fields+tc.extra+"}", h)
+			if w.Code != http.StatusOK || decode[map[string]any](t, w.Body.Bytes())["subscription_name"] != tc.want {
+				t.Fatalf("%s 期望订阅名称 %q: %d %s", path, tc.want, w.Code, w.Body)
+			}
+		}
 	}
 }
 

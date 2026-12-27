@@ -47,9 +47,10 @@ func (r TrafficReset) next(anchor, now time.Time, loc *time.Location) *time.Time
 }
 
 type Plan struct {
-	ID     uint   `gorm:"primaryKey"`
-	Name   string `gorm:"size:255;uniqueIndex;not null"`
-	Remark string `gorm:"size:255;not null;default:''"`
+	ID               uint   `gorm:"primaryKey"`
+	Name             string `gorm:"size:255;uniqueIndex;not null"`
+	SubscriptionName string `gorm:"size:128;not null;default:''"`
+	Remark           string `gorm:"size:255;not null;default:''"`
 	// 每个用户的总流量，字节，0 表示不限
 	TrafficLimit int64        `gorm:"not null;default:0"`
 	TrafficReset TrafficReset `gorm:"size:16;not null;default:'never'"`

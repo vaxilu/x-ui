@@ -5,9 +5,10 @@ import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { CertDomains, CertificateApi, type Certificate } from '@/api/certificate'
-import { SettingApi, SubscriptionTemplateApi, type Settings, type SubscriptionTemplate } from '@/api/setting'
+import { SettingApi, SubscriptionName, SubscriptionTemplateApi, type Settings, type SubscriptionTemplate } from '@/api/setting'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SubscriptionTemplateCard } from '@/components/setting/SubscriptionTemplateCard'
+import { SubscriptionNameField } from '@/components/SubscriptionNameField'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const [certificates, setCertificates] = useState<Certificate[]>([])
   const [templates, setTemplates] = useState<SubscriptionTemplate[]>([])
   const [timezone, setTimezone] = useState('')
+  const [subscriptionName, setSubscriptionName] = useState('')
   const [certificateId, setCertificateId] = useState(0)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -58,6 +60,7 @@ export default function SettingsPage() {
       ])
       setSaved(settings)
       setTimezone(settings.timezone)
+      setSubscriptionName(settings.subscription_name)
       setCertificateId(settings.certificate_id)
       setCertificates(certs)
       setTemplates(templates)
@@ -77,7 +80,7 @@ export default function SettingsPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (saving) {
+    if (saving || !SubscriptionName.valid(subscriptionName)) {
       return
     }
     if (saved?.certificate_id === 0 && certificateId !== 0) {
@@ -90,7 +93,11 @@ export default function SettingsPage() {
   async function save() {
     setSaving(true)
     try {
-      const settings = await SettingApi.update({ timezone, certificate_id: certificateId })
+      const settings = await SettingApi.update({
+        timezone,
+        certificate_id: certificateId,
+        subscription_name: subscriptionName.trim(),
+      })
       const enabled = settings.certificate_id !== 0
       const protocol = enabled ? 'https:' : 'http:'
       if (enabled !== (saved?.certificate_id !== 0) && window.location.protocol !== protocol) {
@@ -98,6 +105,7 @@ export default function SettingsPage() {
         return
       }
       setSaved(settings)
+      setSubscriptionName(settings.subscription_name)
       toast.success(t('common.saved'))
     } catch (err) {
       const key = SettingApi.errorKey(err)
@@ -243,6 +251,12 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                 </Field>
+                <SubscriptionNameField
+                  value={subscriptionName}
+                  onChange={setSubscriptionName}
+                  placeholder="x-ui"
+                  disabled={saving}
+                />
                 <div>
                   <Button type="submit" disabled={saving} className="max-md:h-11 max-md:w-full">
                     {saving && <Spinner />}

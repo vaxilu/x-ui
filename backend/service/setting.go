@@ -5,7 +5,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -14,8 +17,9 @@ import (
 )
 
 const (
-	jwtSecretKey = "jwt_secret"
-	timezoneKey  = "timezone"
+	subscriptionNameKey = "subscription_name"
+	jwtSecretKey        = "jwt_secret"
+	timezoneKey         = "timezone"
 	// 面板 HTTPS 使用的证书 ID，没有这一行表示不启用
 	webCertificateKey = "web_certificate_id"
 
@@ -24,27 +28,41 @@ const (
 )
 
 var (
-	ErrSettingInvalid     = errors.New("时区应为 IANA 时区名称，如 Asia/Shanghai")
-	ErrSettingCertificate = errors.New("证书不存在或还没有签发")
+	ErrSubscriptionNameInvalid = errors.New("订阅名称最多 128 个字符，不能包含控制字符、斜杠或反斜杠")
+	ErrSettingInvalid          = errors.New("时区应为 IANA 时区名称，如 Asia/Shanghai")
+	ErrSettingCertificate      = errors.New("证书不存在或还没有签发")
 )
+
+type SubscriptionName string
+
+func (n SubscriptionName) normalize() (string, error) {
+	name := strings.TrimSpace(string(n))
+	if utf8.RuneCountInString(name) > 128 || strings.ContainsAny(string(n), "/\\\u2028\u2029") || strings.IndexFunc(string(n), unicode.IsControl) >= 0 {
+		return "", ErrSubscriptionNameInvalid
+	}
+	return name, nil
+}
 
 // Settings 是管理员可以修改的设置，不含 JWT 密钥
 type Settings struct {
 	Timezone string `json:"timezone"`
 	// 面板 HTTPS 使用的证书，0 表示不启用
-	CertificateID uint `json:"certificate_id"`
+	CertificateID    uint    `json:"certificate_id"`
+	SubscriptionName *string `json:"subscription_name"`
 }
 
 // load 从数据库读取，没有保存过的项取默认值
 func (s *Settings) load(tx *gorm.DB) error {
 	var rows []model.Setting
-	keys := clause.IN{Column: clause.Column{Name: "key"}, Values: []any{timezoneKey, webCertificateKey}}
+	keys := clause.IN{Column: clause.Column{Name: "key"}, Values: []any{timezoneKey, webCertificateKey, subscriptionNameKey}}
 	if err := tx.Where(keys).Find(&rows).Error; err != nil {
 		return err
 	}
-	*s = Settings{Timezone: defaultTimezone}
+	*s = Settings{Timezone: defaultTimezone, SubscriptionName: new(string)}
 	for _, row := range rows {
 		switch row.Key {
+		case subscriptionNameKey:
+			s.SubscriptionName = &row.Value
 		case timezoneKey:
 			s.Timezone = row.Value
 		case webCertificateKey:
@@ -109,6 +127,13 @@ func (s *SettingService) Update(in Settings) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
+	if in.SubscriptionName != nil {
+		name, err := SubscriptionName(*in.SubscriptionName).normalize()
+		if err != nil {
+			return Settings{}, err
+		}
+		in.SubscriptionName = &name
+	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		var old Settings
 		if err := old.load(tx); err != nil {
@@ -116,6 +141,14 @@ func (s *SettingService) Update(in Settings) (Settings, error) {
 		}
 		if old.CertificateID != in.CertificateID {
 			if err := in.saveCertificate(tx); err != nil {
+				return err
+			}
+		}
+		if in.SubscriptionName == nil {
+			in.SubscriptionName = old.SubscriptionName
+		} else if *in.SubscriptionName != *old.SubscriptionName {
+			row := model.Setting{Key: subscriptionNameKey, Value: *in.SubscriptionName}
+			if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error; err != nil {
 				return err
 			}
 		}
