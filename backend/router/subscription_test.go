@@ -85,15 +85,15 @@ func TestSubscription(t *testing.T) {
 		t.Errorf("不限流量和时间: %s", got)
 	}
 
-	checkName := func(format, title, filename string) {
+	checkName := func(format, title, name string) {
 		t.Helper()
 		w := do(r, "GET", path+"?format="+format, "", nil)
 		disposition := w.Header().Get("Content-Disposition")
 		media, params, err := mime.ParseMediaType(disposition)
-		if w.Code != 200 || w.Header().Get("Profile-Title") != title || err != nil || media != "attachment" || params["filename"] != filename {
-			t.Fatalf("%s 期望 %q、%q，得到 %d %v", format, title, filename, w.Code, w.Header())
+		if w.Code != 200 || w.Header().Get("Profile-Title") != title || err != nil || media != "attachment" || params["filename"] != name {
+			t.Fatalf("%s 期望 %q、%q，得到 %d %v", format, title, name, w.Code, w.Header())
 		}
-		if strings.HasPrefix(title, "base64:") && !strings.Contains(disposition, `filename="x-ui.yaml"; filename*=`) {
+		if strings.HasPrefix(title, "base64:") && !strings.Contains(disposition, `filename="x-ui"; filename*=`) {
 			t.Errorf("缺少兼容文件名: %s", disposition)
 		}
 	}
@@ -107,18 +107,18 @@ func TestSubscription(t *testing.T) {
 	put("/api/settings", `{"timezone":"UTC","subscription_name":"My Nodes"}`)
 	put("/api/subscription-templates/clash", `{"content":"mode: rule","subscription_name":"我的节点"}`)
 	put("/api/subscription-templates/clash", `{"content":""}`)
-	checkName("clash", "base64:"+base64.StdEncoding.EncodeToString([]byte("我的节点")), "我的节点.yaml")
-	checkName("stash", "My Nodes", "My Nodes.yaml")
-	checkName("sing-box", "My Nodes", "My Nodes.json")
-	checkName("links", "My Nodes", "My Nodes.txt")
+	checkName("clash", "base64:"+base64.StdEncoding.EncodeToString([]byte("我的节点")), "我的节点")
+	checkName("stash", "My Nodes", "My Nodes")
+	checkName("sing-box", "My Nodes", "My Nodes")
+	checkName("links", "My Nodes", "My Nodes")
 	planURL := "/api/plans/" + itoa(limited)
 	plan := `{"name":"限量","group_ids":[` + itoa(group) + `],"traffic_limit":1000,"subscription_name":`
 	put(planURL, plan+`"VIP\"1"}`)
-	checkName("clash", `VIP"1`, `VIP"1.yaml`)
-	checkName("links", `VIP"1`, `VIP"1.txt`)
+	checkName("clash", `VIP"1`, `VIP"1`)
+	checkName("links", `VIP"1`, `VIP"1`)
 	put(planURL, plan+`""}`)
 	put("/api/subscription-templates/clash", `{"content":"","subscription_name":""}`)
-	checkName("clash", "My Nodes", "My Nodes.yaml")
+	checkName("clash", "My Nodes", "My Nodes")
 	resetTemplate := do(r, "PUT", "/api/subscription-templates/clash", `{"content":""}`, h)
 	if decode[map[string]any](t, resetTemplate.Body.Bytes())["subscription_name"] != "" {
 		t.Error("模板名称不应回填全局值")

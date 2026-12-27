@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -132,9 +133,8 @@ func (s *SubscriptionController) Content(c *gin.Context) {
 	}
 	c.Header("Subscription-Userinfo", usage)
 	c.Header("Profile-Update-Interval", "12")
-	contentType, ext := s.contentType(format)
-	s.setName(c, info.Name, ext)
-	c.Data(http.StatusOK, contentType, body)
+	s.setName(c, cmp.Or(info.Name, "x-ui"))
+	c.Data(http.StatusOK, s.contentType(format), body)
 }
 
 // format 优先取 format 参数，没有时按 User-Agent 判断
@@ -157,32 +157,28 @@ func (s *SubscriptionController) format(c *gin.Context) (service.SubscriptionFor
 	}
 }
 
-func (s *SubscriptionController) contentType(f service.SubscriptionFormat) (string, string) {
+func (s *SubscriptionController) contentType(f service.SubscriptionFormat) string {
 	switch f {
 	case service.FormatClash, service.FormatStash:
-		return "text/yaml; charset=utf-8", ".yaml"
+		return "text/yaml; charset=utf-8"
 	case service.FormatSingBox:
-		return "application/json; charset=utf-8", ".json"
+		return "application/json; charset=utf-8"
 	case service.FormatLinks:
-		return "text/plain; charset=utf-8", ".txt"
+		return "text/plain; charset=utf-8"
 	default:
 		panic("未知的订阅格式: " + string(f))
 	}
 }
 
-func (s *SubscriptionController) setName(c *gin.Context, name, ext string) {
-	if name == "" {
-		name = "x-ui"
-		ext = ""
-	}
+// setName 输出订阅名称。文件名不带扩展名：Clash Verge Rev 等客户端把它原样显示为配置名称
+func (s *SubscriptionController) setName(c *gin.Context, name string) {
 	title := name
-	filename := name + ext
-	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": filename})
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})
 	if encoded, ok := strings.CutPrefix(disposition, "attachment; filename*="); ok {
 		title = "base64:" + base64.StdEncoding.EncodeToString([]byte(name))
-		disposition = `attachment; filename="x-ui` + ext + `"; filename*=` + encoded
+		disposition = `attachment; filename="x-ui"; filename*=` + encoded
 	} else {
-		disposition = fmt.Sprintf("attachment; filename=%q", filename)
+		disposition = fmt.Sprintf("attachment; filename=%q", name)
 	}
 	c.Header("Profile-Title", title)
 	c.Header("Content-Disposition", disposition)
