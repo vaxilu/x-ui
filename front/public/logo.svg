@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
-  <path fill="#10985b" fill-rule="evenodd" d="
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" color="#025ac3">
+  <path fill="currentColor" fill-rule="evenodd" d="
     M500 207
     C607 207 628 0 798 0
     A190 190 0 0 1 988 190

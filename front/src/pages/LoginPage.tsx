@@ -92,7 +92,7 @@ export default function LoginPage() {
       <main className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-sm rounded-2xl shadow-xl shadow-primary/5 sm:px-2 sm:py-8 dark:shadow-black/20">
           <CardHeader className="flex items-center justify-center gap-3">
-            <img src="/logo.svg" width={36} height={36} alt="" />
+            <span aria-hidden="true" className="size-9 bg-primary mask-[url(/logo.svg)] mask-contain mask-no-repeat" />
             <h1 dir="ltr" className="text-2xl font-bold tracking-tight">
               x-ui
             </h1>

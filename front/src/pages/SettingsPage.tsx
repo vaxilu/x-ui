@@ -8,6 +8,7 @@ import { CertDomains, CertificateApi, type Certificate } from '@/api/certificate
 import { SettingApi, SubscriptionName, SubscriptionTemplateApi, type Settings, type SubscriptionTemplate } from '@/api/setting'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SubscriptionTemplateCard } from '@/components/setting/SubscriptionTemplateCard'
+import { ThemeCard } from '@/components/setting/ThemeCard'
 import { SubscriptionNameField } from '@/components/SubscriptionNameField'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -20,7 +21,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TimeZone } from '@/utils/timezone'
 
-const TABS = ['general', 'template'] as const
+const TABS = ['general', 'template', 'theme'] as const
 
 // 当前页面换成另一种协议后的地址。端口不变，协议的默认端口要写明
 function switchProtocol(protocol: 'http:' | 'https:'): string {
@@ -146,9 +147,13 @@ export default function SettingsPage() {
       onValueChange={(v) => setParams({ tab: v }, { replace: true, flushSync: true })}
       className="gap-4 md:gap-6"
     >
-      <TabsList variant="line" className="max-md:group-data-[orientation=horizontal]/tabs:h-11">
+      <TabsList variant="line" className="group-data-[orientation=horizontal]/tabs:h-11">
         {TABS.map((v) => (
-          <TabsTrigger key={v} value={v} className="px-3 max-md:h-11">
+          <TabsTrigger
+            key={v}
+            value={v}
+            className="h-11 min-w-11 flex-none px-1.5 transition-colors max-[360px]:px-1 max-[360px]:text-xs sm:px-3"
+          >
             {t(`setting.tab.${v}`)}
           </TabsTrigger>
         ))}
@@ -283,6 +288,9 @@ export default function SettingsPage() {
       </TabsContent>
       <TabsContent value="template" forceMount className="data-[state=inactive]:hidden">
         <SubscriptionTemplateCard templates={templates} />
+      </TabsContent>
+      <TabsContent value="theme">
+        <ThemeCard />
       </TabsContent>
     </Tabs>
   )

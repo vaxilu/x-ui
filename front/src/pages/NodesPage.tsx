@@ -72,7 +72,7 @@ class GroupFilters {
 }
 
 function StatusDot({ online, className }: { online: boolean; className?: string }) {
-  return <span className={cn('size-2 shrink-0 rounded-full', online ? 'bg-primary' : 'bg-muted-foreground/40', className)} />
+  return <span className={cn('size-2 shrink-0 rounded-full', online ? 'bg-success' : 'bg-muted-foreground/40', className)} />
 }
 
 function StatusBadge({ online }: { online: boolean }) {

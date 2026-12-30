@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const MODES = ['system', 'light', 'dark'] as const
 type ThemeMode = (typeof MODES)[number]
@@ -48,5 +49,32 @@ export function ThemeSelect() {
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+export function ThemeModeGroup() {
+  const { t } = useTranslation()
+  const { theme, setTheme } = useTheme()
+
+  return (
+    <ToggleGroup
+      type="single"
+      spacing={1}
+      value={MODES.find((m) => m === theme) ?? 'system'}
+      onValueChange={(v) => v && setTheme(v)}
+      aria-label={t('theme.mode')}
+      className="rounded-lg bg-muted p-1"
+    >
+      {MODES.map((mode) => (
+        <ToggleGroupItem
+          key={mode}
+          value={mode}
+          className="h-11 flex-1 gap-1.5 px-1 data-[state=on]:bg-card data-[state=on]:text-primary data-[state=on]:ring-1 data-[state=on]:ring-primary max-[380px]:flex-col max-[380px]:gap-0.5 max-[380px]:text-xs"
+        >
+          <ThemeIcon mode={mode} />
+          {t(`theme.${mode}`)}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }

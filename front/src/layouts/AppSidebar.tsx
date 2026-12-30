@@ -51,7 +51,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="h-16 flex-row items-center gap-3 border-b px-6">
-        <img src="/logo.svg" width={28} height={28} alt="" />
+        <span aria-hidden="true" className="size-7 bg-primary mask-[url(/logo.svg)] mask-contain mask-no-repeat" />
         <span className="text-xl font-bold tracking-tight">x-ui</span>
       </SidebarHeader>
       <SidebarContent className="gap-1 px-1 py-2">
